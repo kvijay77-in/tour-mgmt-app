@@ -356,6 +356,15 @@ export const MIGRATIONS: Migration[] = [
       await addColumnIfMissing(db, 'event_occurrences', 'selfServiceAllowed', 'INTEGER');
     },
   },
+  {
+    version: 6,
+    description: 'Multiple active tours: tour scope on queued operations',
+    up: async (db) => {
+      // Queued operations are sent only under the tour they were captured for.
+      // Older rows keep NULL (sent under whichever tour is selected, as before).
+      await addColumnIfMissing(db, 'pending_operations', 'tourId', 'TEXT');
+    },
+  },
 ];
 
 /** Latest schema version this build knows about. */

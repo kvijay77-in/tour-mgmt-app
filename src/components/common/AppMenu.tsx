@@ -61,6 +61,8 @@ export interface AppMenuProps {
   showAdvancedSettingsOption?: boolean;
   /** Unsent + failed items on this device, shown next to "Sync status" */
   unsentCount?: number;
+  /** Show "Change tour" with the account options (several tours / tour managers) */
+  showChangeTourOption?: boolean;
 }
 
 export function AppMenu({
@@ -86,6 +88,7 @@ export function AppMenu({
   onLogout,
   showAdvancedSettingsOption = false,
   unsentCount = 0,
+  showChangeTourOption = false,
 }: AppMenuProps) {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const insets = useSafeAreaInsets();
@@ -131,7 +134,7 @@ export function AppMenu({
     navigation.navigate('ChangePassword');
   };
 
-  const navigateTo = (route: 'SyncStatus' | 'AdvancedSettings') => {
+  const navigateTo = (route: 'SyncStatus' | 'AdvancedSettings' | 'ChangeTour') => {
     onClose();
     navigation.navigate(route);
   };
@@ -168,6 +171,13 @@ export function AppMenu({
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>
             <MaterialIcons name="close" size={22} color={COLORS.textSecondary} />
           </TouchableOpacity>
+
+          {showAccountOptions && showChangeTourOption && (
+            <TouchableOpacity style={styles.menuItem} onPress={() => navigateTo('ChangeTour')}>
+              <MaterialIcons name="swap-horiz" size={18} color={COLORS.textPrimary} />
+              <Text style={styles.menuItemText}>Change tour</Text>
+            </TouchableOpacity>
+          )}
 
           {showAccountOptions && (
             <TouchableOpacity style={styles.menuItem} onPress={navigateToChangePassword}>

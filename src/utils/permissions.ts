@@ -121,3 +121,11 @@ export function hasAnyPermission(role: AppRole, permissions: Permission[]): bool
 export function canUseAdvancedSettings(role: AppRole | string | null | undefined, platformOS: string = Platform.OS): boolean {
   return platformOS !== 'web' && Boolean(role) && role !== UserRole.GUEST;
 }
+
+/**
+ * Tour managers may pick any PLANNING / ACTIVE / COMPLETED tour as their tour
+ * context ("Show all tours"); everyone else picks from the active tours.
+ */
+export function canViewAllTours(role: AppRole | string | null | undefined): boolean {
+  return role === UserRole.ADMINISTRATOR || role === UserRole.SUPER_USER;
+}

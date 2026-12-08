@@ -48,6 +48,8 @@ export interface PendingOperation {
   nextAttemptAt: string | null;
   /** Cognito sub of the user who captured the operation (null = legacy row) */
   ownerUserId: string | null;
+  /** Tour the operation was captured for (null = legacy row, any tour) */
+  tourId: string | null;
 }
 
 export interface OperationCounts {
@@ -66,8 +68,9 @@ export async function enqueueCheckIn(
   localId: string,
   checkInRequest: CheckInRequest,
   ownerUserId: string | null,
+  tourId: string,
 ): Promise<void> {
-  await enqueueOperation(localId, 'CHECK_IN', checkInRequest, ownerUserId);
+  await enqueueOperation(localId, 'CHECK_IN', checkInRequest, ownerUserId, tourId);
 }
 
 /**
@@ -77,16 +80,18 @@ export async function enqueueEventRecordCreate(
   localId: string,
   payload: CreateEventRecordPayload,
   ownerUserId: string | null,
+  tourId: string,
 ): Promise<void> {
-  await enqueueOperation(localId, 'CREATE_EVENT_ACTIVITY_RECORD', payload, ownerUserId);
+  await enqueueOperation(localId, 'CREATE_EVENT_ACTIVITY_RECORD', payload, ownerUserId, tourId);
 }
 
 export async function enqueueEventRecordCancel(
   localId: string,
   payload: CancelEventRecordPayload,
   ownerUserId: string | null,
+  tourId: string,
 ): Promise<void> {
-  await enqueueOperation(localId, 'CANCEL_EVENT_ACTIVITY_RECORD', payload, ownerUserId);
+  await enqueueOperation(localId, 'CANCEL_EVENT_ACTIVITY_RECORD', payload, ownerUserId, tourId);
 }
 
 async function enqueueOperation(
@@ -94,23 +99,26 @@ async function enqueueOperation(
   operationType: OperationType,
   payload: unknown,
   ownerUserId: string | null,
+  tourId: string,
 ): Promise<void> {
   const db = await getDatabase();
   await db.runAsync(
     `INSERT INTO pending_operations
-      (localId, operationType, payload, createdAt, syncStatus, ownerUserId)
-     VALUES (?, ?, ?, ?, 'PENDING', ?)`,
-    [localId, operationType, JSON.stringify(payload), new Date().toISOString(), ownerUserId],
+      (localId, operationType, payload, createdAt, syncStatus, ownerUserId, tourId)
+     VALUES (?, ?, ?, ?, 'PENDING', ?, ?)`,
+    [localId, operationType, JSON.stringify(payload), new Date().toISOString(), ownerUserId, tourId],
   );
 }
 
 /**
  * Get pending operations in FIFO order (oldest first), optionally limited to
- * some types and to operations the given user may send (own + legacy rows).
+ * some types, to operations the given user may send (own + legacy rows) and
+ * to operations of the given tour (that tour + legacy rows).
  */
 export async function getPendingOperations(
   operationTypes?: readonly OperationType[],
   ownerUserId?: string | null,
+  tourId?: string | null,
 ): Promise<PendingOperation[]> {
   const db = await getDatabase();
   const params: string[] = [];
@@ -122,6 +130,10 @@ export async function getPendingOperations(
   if (ownerUserId) {
     filter += ' AND (ownerUserId IS NULL OR ownerUserId = ?)';
     params.push(ownerUserId);
+  }
+  if (tourId) {
+    filter += ' AND (tourId IS NULL OR tourId = ?)';
+    params.push(tourId);
   }
   const rows = await db.getAllAsync<Record<string, unknown>>(
     `SELECT * FROM pending_operations
@@ -329,5 +341,6 @@ function mapRowToOperation(row: Record<string, unknown>): PendingOperation {
     lastAttemptAt: row.lastAttemptAt as string | null,
     nextAttemptAt: (row.nextAttemptAt as string | null) ?? null,
     ownerUserId: (row.ownerUserId as string | null) ?? null,
+    tourId: (row.tourId as string | null) ?? null,
   };
 }

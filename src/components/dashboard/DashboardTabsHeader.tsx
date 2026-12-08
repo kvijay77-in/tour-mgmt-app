@@ -37,6 +37,7 @@ import { AppStackParamList } from '../../types/navigation';
 import { CheckIn, CheckInStatus, Ride, RideStatus, Stage, StageType, UserRole } from '../../types/models';
 import StageFilterBar from './StageFilterBar';
 import { AppMenu } from '../common/AppMenu';
+import TourChip from '../tour/TourChip';
 import OfflineBanner from '../common/OfflineBanner';
 import NotificationBell from '../common/NotificationBell';
 import { useVisibleModules } from '../../navigation/modules';
@@ -106,7 +107,7 @@ function getStageCounts(ride: Ride, checkIns: CheckIn[]): Record<string, number>
 export default function DashboardTabsHeader() {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const insets = useSafeAreaInsets();
-  const { tour } = useTour();
+  const { tour, canChangeTour } = useTour();
   const { user } = useAuth();
   const { requestLogout, pendingCount, failedCount } = useSyncStatus();
   const { isOffline, isOfflineSupported } = useOffline();
@@ -427,6 +428,8 @@ export default function DashboardTabsHeader() {
         </View>
       </View>
 
+      <TourChip light style={styles.tourChip} />
+
       {isOfflineSupported && <OfflineBanner variant="compact" captureLabel="Check-ins" />}
 
       {isHistorical && (
@@ -461,6 +464,7 @@ export default function DashboardTabsHeader() {
         visible={isMenuOpen}
         onClose={() => setIsMenuOpen(false)}
         showAccountOptions={!hasHome}
+        showChangeTourOption={canChangeTour}
         rides={allRides}
         currentRideId={currentRide?.rideId ?? null}
         onSelectRide={handleSelectRide}
@@ -720,6 +724,9 @@ export default function DashboardTabsHeader() {
 }
 
 const styles = StyleSheet.create({
+  tourChip: {
+    marginTop: 6,
+  },
   header: {
     paddingHorizontal: 12,
     paddingBottom: 8,

@@ -359,6 +359,9 @@ export const MOCK_TOUR: Tour = {
   updatedAt: '2026-01-01T00:00:00Z',
 };
 
+/** Active tours returned by GET /v1/tours/active in mock mode. */
+export const MOCK_TOURS: Tour[] = [MOCK_TOUR];
+
 export const getMockDashboardProgressResponse = (rideId: string): DashboardProgressData => {
   const checkIns = getMockCheckIns(rideId);
 

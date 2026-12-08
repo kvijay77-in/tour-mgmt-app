@@ -249,6 +249,7 @@ export default function SyncStatusScreen({ onClose }: SyncStatusScreenProps) {
     const { op } = item;
     const isFailed = op.syncStatus === 'FAILED';
     const isOtherUser = Boolean(user && op.ownerUserId && op.ownerUserId !== user.userId);
+    const isOtherTour = Boolean(tour && op.tourId && op.tourId !== tour.tourId);
     const statusLabel = isFailed ? 'Needs attention' : op.syncStatus === 'SYNCING' ? 'Sending' : 'Waiting to send';
     return (
       <View style={[styles.item, isFailed && styles.itemFailed]}>
@@ -263,6 +264,9 @@ export default function SyncStatusScreen({ onClose }: SyncStatusScreenProps) {
           {op.retryCount > 0 ? ` · ${op.retryCount} attempt${op.retryCount === 1 ? '' : 's'}` : ''}
         </Text>
         {isOtherUser ? <Text style={styles.itemError}>Captured by another user on this device.</Text> : null}
+        {isOtherTour ? (
+          <Text style={styles.itemMeta}>{`Tour ${op.tourId}: sent when that tour is selected again.`}</Text>
+        ) : null}
         {op.syncError ? <Text style={styles.itemError}>{op.syncError}</Text> : null}
         {!isFailed && op.nextAttemptAt ? (
           <Text style={styles.itemMeta}>{`Next try ${formatDateTime(op.nextAttemptAt)}`}</Text>

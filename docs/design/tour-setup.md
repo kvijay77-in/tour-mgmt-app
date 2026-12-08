@@ -1,6 +1,6 @@
 # Tour and ride setup design
 
-_Last updated: 2026-10-01_
+_Last updated: 2026-12-08_
 
 `TourManagementScreen.tsx` is the management entry point for tour and ride definitions. It uses `tourApi.ts` and `rideApi.ts` via the shared client; `RideStatusManagementScreen.tsx` handles status changes, and ride-day controls handle eligible pit-stop opening and closing. The Home registry routes permitted users to Tour Management (read-only for users who cannot edit) and Ride Status Management. Backend state controls which status transitions are accepted.
 
@@ -15,3 +15,22 @@ The tour form stores the tour-level `selfQuitRidingAllowed` default. Ride editin
 Example: a tour allows Self Quit Riding, and a ride follows that tour, so the effective ride value is Allowed. If the ride is explicitly Not allowed, it overrides the tour. A Pit Stop following a ride with no stage-level default remains Not allowed.
 
 Tour dates, rides, ordered stages and ride-specific float settings are edited in the tour context, not defined by this app's infrastructure. Today's ride is selected through `TourContext.tsx` and `RideSessionContext.tsx`; past rides are presented read-only. See [tour setup requirements](../requirements/tour-setup.md) and backend [API reference](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/api-reference.md).
+
+## Tour context
+
+`TourContext.tsx` loads the active tours through `offlineDataService.loadActiveTours()` (`tourApi.getActiveTours()` accepts the `{ tours, count }` list and the legacy single-tour object) and resolves the tour context with the pure rules in `src/utils/tourSelection.ts`:
+
+1. A tour already selected in this session is kept on refresh while it is still valid.
+2. A remembered tour (`LAST` / `DEFAULT`) is used while valid; an invalid one resets the preference to `ASK`.
+3. A single active tour is used without asking.
+4. Otherwise `needsSelection` is set and the user must choose.
+
+For Administrators and Super Users (`canViewAllTours`), a remembered or current tour missing from the active list is looked up with `loadTour()`; it stays valid while its status is `PLANNING`, `ACTIVE` or `COMPLETED`. When the lookup cannot run (offline with no cached copy), the preference is kept and the user is asked.
+
+`tourPreferenceService.ts` stores `{ mode, tourId }` per username in SecureStore (mobile) or `localStorage` (web) via `deviceKeyValueStore.ts`.
+
+`RootNavigator.tsx` wraps the app in `TourGate`, which waits for the first resolution, shows `TourSelectionScreen` while `needsSelection` is set, and keys the app subtree by `tourId`. A tour switch therefore remounts every tour-scoped provider and screen and starts again at Home. The switch also clears the pit-stop context and the recent check-ins list, which are not stored per tour.
+
+`TourPicker.tsx` is shared by `TourSelectionScreen` (after sign-in; Logout is the only other action) and `ChangeTourScreen` (route `ChangeTour`, opened from the Home account menu, `AppMenu`, `SideNav` and `TourChip`). Its *Show all tours* toggle (tour managers only) lists `GET /v1/tours` filtered to `PLANNING`, `ACTIVE` and `COMPLETED`.
+
+A tour that is not `ACTIVE` is read-only. `TourContext` registers it with `tourWriteGuard.ts`; `apiClient` refuses non-GET requests under `/v1/tours/{tourId}/` (except `/provision` and `/archive`) and notification sends whose body names the tour, with `ApiError` code `TOUR_READ_ONLY`. Local capture (`captureCheckInLocally`, `queueEventRecord`, `queueEventRecordCancel`) calls `assertTourWritable()` first. Home shows a read-only banner and `TourChip` marks the tour as read-only.

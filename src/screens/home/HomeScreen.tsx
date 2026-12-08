@@ -28,6 +28,7 @@ import { useSyncStatus } from '../../context/SyncStatusContext';
 import { useOffline } from '../../context/OfflineContext';
 import OfflineBanner from '../../components/common/OfflineBanner';
 import NotificationBell from '../../components/common/NotificationBell';
+import TourChip from '../../components/tour/TourChip';
 import { canUseAdvancedSettings } from '../../utils/permissions';
 import { useTour } from '../../context/TourContext';
 import { loadOrgConfig } from '../../services/config/orgConfigService';
@@ -69,7 +70,7 @@ export default function HomeScreen() {
   const { requestLogout, pendingCount, failedCount } = useSyncStatus();
   const { isOfflineSupported } = useOffline();
   const unsentCount = pendingCount + failedCount;
-  const { tour } = useTour();
+  const { tour, isReadOnly, canChangeTour } = useTour();
   const { sections, entries } = useVisibleModules();
   const [orgName, setOrgName] = useState<string | null>(null);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
@@ -111,8 +112,8 @@ export default function HomeScreen() {
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
         <View style={styles.headerTextWrap}>
-          <Text style={styles.headerTitle} numberOfLines={1}>{tour?.name ?? 'Tour Management'}</Text>
-          {orgName && <Text style={styles.headerSubtitle} numberOfLines={1}>{orgName}</Text>}
+          <Text style={styles.headerTitle} numberOfLines={1}>{orgName ?? 'Tour Management'}</Text>
+          <TourChip light style={styles.tourChip} />
         </View>
         <NotificationBell light style={styles.notificationButton} />
         <TouchableOpacity
@@ -128,6 +129,15 @@ export default function HomeScreen() {
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         {isOfflineSupported && <OfflineBanner />}
+
+        {isReadOnly && tour && (
+          <View style={styles.readOnlyBanner}>
+            <MaterialIcons name="lock-outline" size={16} color={COLORS.warning} />
+            <Text style={styles.readOnlyText}>
+              {tour.name} is {tour.status.toLowerCase()}. You can view its data, but changes are not allowed.
+            </Text>
+          </View>
+        )}
 
         {sections.length === 0 && (
           <Text style={styles.emptyText}>No modules are available for your role.</Text>
@@ -174,6 +184,18 @@ export default function HomeScreen() {
               {tour && <Text style={styles.accountMeta}>Tour: {tour.name} ({tour.tourId})</Text>}
               {tour && <Text style={styles.accountMeta}>{tour.startDate} – {tour.endDate}</Text>}
             </View>
+            {canChangeTour && (
+              <TouchableOpacity
+                style={styles.accountItem}
+                onPress={() => {
+                  setIsAccountMenuOpen(false);
+                  navigation.navigate('ChangeTour');
+                }}
+              >
+                <MaterialIcons name="swap-horiz" size={18} color={COLORS.textPrimary} />
+                <Text style={styles.accountItemText}>Change tour</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               style={styles.accountItem}
               onPress={() => {
@@ -252,11 +274,24 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.white,
   },
-  headerSubtitle: {
-    marginTop: 2,
+  tourChip: {
+    marginTop: 4,
+  },
+  readOnlyBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    padding: 10,
+    marginBottom: 16,
+    borderRadius: 8,
+    backgroundColor: COLORS.warning + '14',
+    borderWidth: 1,
+    borderColor: COLORS.warning + '55',
+  },
+  readOnlyText: {
+    flex: 1,
     fontSize: 13,
-    color: COLORS.white,
-    opacity: 0.85,
+    color: COLORS.textPrimary,
   },
   accountButton: {
     padding: 4,

@@ -13,7 +13,7 @@
  *   shown in Sync status for the user to review; nothing is dropped silently.
  */
 
-import { ApiError } from '../api/apiClient';
+import { ApiError, assertTourWritable } from '../api/apiClient';
 import { createCheckIn, listCheckIns } from '../api/checkInApi';
 import {
   deleteLocalCheckIn,
@@ -83,6 +83,7 @@ export interface LocalCheckInCapture {
  * Returns the local check-in (pending sync) for immediate display.
  */
 export async function captureCheckInLocally(capture: LocalCheckInCapture): Promise<CheckIn> {
+  assertTourWritable(capture.tourId);
   const timestamp = (capture.capturedAt ?? new Date()).toISOString();
   const request: CheckInRequest = { ...capture.request, timestamp };
   const localId = createLocalCheckInId();
@@ -106,7 +107,7 @@ export async function captureCheckInLocally(capture: LocalCheckInCapture): Promi
 
   await insertLocalCheckIn(checkIn, { ownerUserId: capture.ownerUserId, tourId: capture.tourId });
   try {
-    await enqueueCheckIn(localId, request, capture.ownerUserId);
+    await enqueueCheckIn(localId, request, capture.ownerUserId, capture.tourId);
   } catch (error) {
     await deleteLocalCheckIn(localId).catch(() => undefined);
     throw error;

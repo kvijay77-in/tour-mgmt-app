@@ -10,17 +10,41 @@
  * See /memories/repo/spa-to-multiscreen-migration-plan.md (Phase 0).
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../context/AuthContext';
-import { TourProvider } from '../context/TourContext';
+import { TourProvider, useTour } from '../context/TourContext';
 import { AppConfigProvider } from '../context/AppConfigContext';
 import { NameDirectoryProvider } from '../context/NameDirectoryContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { COLORS } from '../constants/colors';
 import AuthNavigator from './AuthNavigator';
 import AppNavigator from './AppNavigator';
+import TourSelectionScreen from '../screens/tour/TourSelectionScreen';
+
+/**
+ * Waits for the first tour resolution, asks for a tour when needed, and
+ * remounts the app subtree whenever the tour context changes, so every
+ * tour-scoped context, cache and screen starts fresh (at Home).
+ */
+function TourGate({ children }: { children: React.ReactNode }) {
+  const { tour, needsSelection, isLoading } = useTour();
+  const hasResolvedRef = useRef(false);
+  if (!isLoading) hasResolvedRef.current = true;
+
+  if (!hasResolvedRef.current) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      </View>
+    );
+  }
+  if (needsSelection) {
+    return <TourSelectionScreen />;
+  }
+  return <React.Fragment key={tour?.tourId ?? 'no-tour'}>{children}</React.Fragment>;
+}
 
 export default function RootNavigator() {
   const { user, isLoading } = useAuth();
@@ -39,14 +63,16 @@ export default function RootNavigator() {
 
   return (
     <TourProvider>
-      <AppConfigProvider>
-        <NameDirectoryProvider>
-          <NotificationProvider>
-            <StatusBar style="auto" />
-            <AppNavigator />
-          </NotificationProvider>
-        </NameDirectoryProvider>
-      </AppConfigProvider>
+      <TourGate>
+        <AppConfigProvider>
+          <NameDirectoryProvider>
+            <NotificationProvider>
+              <StatusBar style="auto" />
+              <AppNavigator />
+            </NotificationProvider>
+          </NameDirectoryProvider>
+        </AppConfigProvider>
+      </TourGate>
     </TourProvider>
   );
 }

@@ -45,6 +45,7 @@ import {
   sendOperationNow,
   subscribeOutboundSync,
 } from './outboundSyncService';
+import { assertTourWritable } from '../api/apiClient';
 import { CreateActivityRecordRequest } from '../../types/api';
 import { ActivityOutcome } from '../../types/models';
 import { formatEventErrorMessage } from '../../constants/eventMessages';
@@ -299,16 +300,22 @@ function toCreateRequest(scan: NewEventScan): CreateActivityRecordRequest {
 
 /**
  * Write-local-first: stores the record and queues its create. Returns the localId.
+ * @param tourId Tour the record belongs to (it is only sent under that tour)
  * @param ownerUserId Cognito sub of the scanning user (only they can send it)
  */
-export async function queueEventRecord(scan: NewEventScan, ownerUserId: string | null): Promise<string> {
+export async function queueEventRecord(
+  tourId: string,
+  scan: NewEventScan,
+  ownerUserId: string | null,
+): Promise<string> {
+  assertTourWritable(tourId);
   const localId = createLocalId();
   await insertLocalEventRecord({ ...scan, localId });
   await enqueueEventRecordCreate(localId, {
     eventId: scan.eventId,
     occurrenceId: scan.occurrenceId,
     request: toCreateRequest(scan),
-  }, ownerUserId);
+  }, ownerUserId, tourId);
   notifyQueueChanged();
   return localId;
 }
@@ -365,11 +372,13 @@ export async function cancelEventRecordOnline(
 
 /** Marks a synced record cancelled locally and queues the server cancel. Returns the op localId. */
 export async function queueEventRecordCancel(
+  tourId: string,
   record: LocalEventActivityRecord,
   ownerUserId: string | null,
   cancelReason?: string,
 ): Promise<string | null> {
   if (!record.recordId) return null;
+  assertTourWritable(tourId);
   const localId = createLocalId();
   await markEventRecordCancelled(record.localId, true);
   await enqueueEventRecordCancel(localId, {
@@ -378,7 +387,7 @@ export async function queueEventRecordCancel(
     recordId: record.recordId,
     recordLocalId: record.localId,
     cancelReason: cancelReason?.trim() || undefined,
-  }, ownerUserId);
+  }, ownerUserId, tourId);
   notifyQueueChanged();
   return localId;
 }

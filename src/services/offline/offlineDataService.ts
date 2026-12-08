@@ -11,13 +11,13 @@
  */
 
 import { Platform } from 'react-native';
-import { getActiveTour } from '../api/tourApi';
+import { getActiveTours, getTourById } from '../api/tourApi';
 import { listRides } from '../api/rideApi';
 import { getRideRiderDetails, listRiders } from '../api/riderApi';
 import { getDashboardProgress } from '../api/dashboardApi';
 import { listCognitoUserNames, listTourRiderNames } from '../api/nameDirectoryApi';
 import { isApiOfflineMode, isNetworkError } from '../api/apiClient';
-import { clearCachedActiveTour, getCachedActiveTour, saveActiveTour } from '../database/tourStore';
+import { getCachedActiveTours, getCachedTour, saveActiveTours, saveCachedTour } from '../database/tourStore';
 import { getRidesByTour, replaceRidesForTour } from '../database/rideStore';
 import { getRiderById, getRidersByTour, upsertRiders } from '../database/riderStore';
 import {
@@ -130,16 +130,44 @@ export class OfflineDataUnavailableError extends Error {
 // Loaders
 // ---------------------------------------------------------------------------
 
-export function loadActiveTour(): Promise<LoadResult<Tour | null>> {
-  return cacheThrough<Tour | null>({
+/**
+ * The active tours. `keepTourIds` stay cached even when no longer active
+ * (the selected tour, so it can be resumed offline).
+ */
+export function loadActiveTours(keepTourIds: readonly string[] = []): Promise<LoadResult<Tour[]>> {
+  return cacheThrough<Tour[]>({
     key: datasetKey('tour'),
-    fetchRemote: getActiveTour,
-    writeCache: async (tour) => {
-      if (tour) await saveActiveTour(tour);
-      else await clearCachedActiveTour();
+    fetchRemote: getActiveTours,
+    writeCache: (tours) => saveActiveTours(tours, keepTourIds),
+    readCache: async () => {
+      const cached = await getCachedActiveTours();
+      return cached.length > 0 ? cached : null;
     },
-    readCache: async () => (await getCachedActiveTour()) ?? null,
   });
+}
+
+/**
+ * One tour by ID (a tour manager's non-active tour). Online it is fetched and
+ * cached; offline the cached copy is returned. Null when it does not exist.
+ */
+export async function loadTour(tourId: string): Promise<LoadResult<Tour | null>> {
+  if (OFFLINE_CACHE_ENABLED && isApiOfflineMode()) {
+    const cached = await getCachedTour(tourId).catch(() => null);
+    if (!cached) throw new OfflineDataUnavailableError(datasetKey('tour', tourId));
+    return { data: cached, fromCache: true, syncedAt: null };
+  }
+  try {
+    const tour = await getTourById(tourId);
+    if (tour && OFFLINE_CACHE_ENABLED) {
+      await saveCachedTour(tour).catch((error: unknown) => logger.warn(TAG, 'Failed to cache tour', error));
+    }
+    return { data: tour, fromCache: false, syncedAt: new Date().toISOString() };
+  } catch (error) {
+    if (!OFFLINE_CACHE_ENABLED || !isNetworkError(error)) throw error;
+    const cached = await getCachedTour(tourId).catch(() => null);
+    if (!cached) throw new OfflineDataUnavailableError(datasetKey('tour', tourId));
+    return { data: cached, fromCache: true, syncedAt: null };
+  }
 }
 
 export function loadRides(tourId: string): Promise<LoadResult<Ride[]>> {

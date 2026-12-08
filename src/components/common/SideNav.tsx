@@ -13,6 +13,7 @@ import { CommonActions } from '@react-navigation/native';
 import { COLORS } from '../../constants/colors';
 import { useSyncStatus } from '../../context/SyncStatusContext';
 import { useTour } from '../../context/TourContext';
+import TourChip, { openChangeTour } from '../tour/TourChip';
 import { useNotifications } from '../../context/NotificationContext';
 import { navigationRef } from '../../navigation/navigationRef';
 import {
@@ -59,7 +60,7 @@ export interface SideNavProps {
 
 export default function SideNav({ sections }: SideNavProps) {
   const { requestLogout } = useSyncStatus();
-  const { tour } = useTour();
+  const { tour, canChangeTour } = useTour();
   const { unreadCount } = useNotifications();
   const [focusedRoute, setFocusedRoute] = useState<string | undefined>(getFocusedStackRouteName);
 
@@ -78,7 +79,9 @@ export default function SideNav({ sections }: SideNavProps) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle} numberOfLines={2}>{tour?.name ?? 'Tour Management'}</Text>
+        {tour
+          ? <TourChip light />
+          : <Text style={styles.headerTitle} numberOfLines={2}>Tour Management</Text>}
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
@@ -122,6 +125,14 @@ export default function SideNav({ sections }: SideNavProps) {
           active={focusedRoute === 'Notifications'}
           onPress={() => go({ route: 'Notifications', params: undefined })}
         />
+        {canChangeTour && (
+          <SideNavItem
+            title="Change tour"
+            icon="swap-horiz"
+            active={focusedRoute === 'ChangeTour'}
+            onPress={openChangeTour}
+          />
+        )}
         <SideNavItem
           title="Change password"
           icon="lock-reset"

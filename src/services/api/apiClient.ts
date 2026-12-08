@@ -15,6 +15,7 @@
 import { ApiResponse } from '../../types/api';
 import { logger } from '../../utils/logger';
 import { recordServerTime } from '../sync/clockSkew';
+import { blockedWriteMessage, readOnlyTourMessage, TOUR_READ_ONLY_ERROR_CODE } from './tourWriteGuard';
 
 const TAG = 'ApiClient';
 
@@ -138,6 +139,20 @@ export function setApiOfflineMode(offline: boolean): void {
 /** True while requests fail fast because the app is offline. */
 export function isApiOfflineMode(): boolean {
   return _isOfflineMode;
+}
+
+// ---------------------------------------------------------------------------
+// Read-only tour — see tourWriteGuard.ts
+// ---------------------------------------------------------------------------
+
+export { TOUR_READ_ONLY_ERROR_CODE };
+
+/**
+ * Throw before capturing data on the device for a read-only (non-active) tour.
+ */
+export function assertTourWritable(tourId: string | null | undefined): void {
+  const message = readOnlyTourMessage(tourId);
+  if (message) throw new ApiError(message, 403, TOUR_READ_ONLY_ERROR_CODE);
 }
 
 /**
@@ -296,6 +311,11 @@ async function request<T>(
     isExpectedError,
     onResponseHeaders,
   } = options;
+
+  const readOnlyMessage = blockedWriteMessage(method, path, body);
+  if (readOnlyMessage) {
+    throw new ApiError(readOnlyMessage, 403, TOUR_READ_ONLY_ERROR_CODE);
+  }
 
   if (_isOfflineMode) {
     throw new ApiError('You are offline. This action needs a connection.', 0, OFFLINE_ERROR_CODE);
