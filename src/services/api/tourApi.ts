@@ -10,6 +10,7 @@ import {
   ProvisionTourRequest,
   ReprovisionTourResponse,
   UpdateTourRequest,
+  UpdateTourResponse,
 } from '../../types/api';
 import { USE_MOCK_DATA, MOCK_TOUR } from './mockData';
 
@@ -59,7 +60,7 @@ export async function getActiveTour(): Promise<Tour | null> {
  */
 export async function getTourById(tourId: string): Promise<Tour | null> {
   try {
-    const response = await apiClient.get<Tour>(`${TOURS_PATH}/${tourId}`);
+    const response = await apiClient.get<Tour>(`${TOURS_PATH}/${encodeURIComponent(tourId)}`);
     return response.data ?? null;
   } catch (error) {
     if (error instanceof ApiError && error.statusCode === 404) {
@@ -91,16 +92,19 @@ export async function createTour(request: CreateTourRequest): Promise<Tour> {
   return response.data;
 }
 
-/** Update a tour definition or provision an existing tour. */
-export async function updateTour(
-  tourId: string,
-  updates: UpdateTourRequest,
-): Promise<Tour> {
-  const response = await apiClient.put<Tour>(`${TOURS_PATH}/${tourId}`, updates);
-  if (!response.data) {
+/**
+ * Update a tour definition, optionally provisioning it for the first time (PUT /v1/tours).
+ * The tourId travels in the body, not the path. The response wraps the tour:
+ * `{ tour, provisioning, provisionedTables }`.
+ */
+export async function updateTour(updates: UpdateTourRequest): Promise<Tour> {
+  const response = await apiClient.put<UpdateTourResponse | Tour>(TOURS_PATH, updates);
+  const payload = response.data;
+  const tour = payload && 'tour' in payload ? payload.tour : (payload as Tour | undefined);
+  if (!tour) {
     throw new Error('Unexpected empty response from updateTour');
   }
-  return response.data;
+  return tour;
 }
 
 /** Re-run idempotent provisioning; creates only missing tables (PUT /v1/tours/{tourId}/provision). */
