@@ -117,17 +117,24 @@ export interface CreateTourRequest {
   selfQuitRidingAllowed?: boolean;
 }
 
-/** Update tour definition (PUT /v1/tours/{tourId}). */
+/** Update tour definition (PUT /v1/tours — tourId goes in the body). */
 export interface UpdateTourRequest extends Partial<CreateTourRequest> {
   tourId: string;
+  status?: string;
+  /** First-time provisioning only; rejected when the tour already has provisionedAt. */
   provisioning?: boolean;
-  provisionOnly?: boolean;
+}
+
+/** PUT /v1/tours response. */
+export interface UpdateTourResponse {
+  tour: Tour;
+  provisioning: boolean;
+  provisionedTables: string[];
 }
 
 /** Create and provision a tour (POST /v1/tours). */
 export interface ProvisionTourRequest extends CreateTourRequest {
   provisioning: true;
-  provisionOnly?: false;
 }
 
 /** PUT /v1/tours/{tourId}/provision — provisionedTables lists only tables created by this call. */

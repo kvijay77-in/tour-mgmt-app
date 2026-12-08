@@ -181,7 +181,7 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
       const request = requestFromForm(form);
       const savedTour = isNew
         ? await createTour(request)
-        : await updateTour(form.tourId, { ...request, tourId: form.tourId });
+        : await updateTour({ ...request, tourId: form.tourId });
       applyResponse(savedTour);
     } catch (err) {
       logger.error(TAG, 'Failed to save tour', err);
@@ -207,9 +207,9 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
       const request = requestFromForm(form);
       const savedTour = isNew
         ? await provisionTour({ ...request, provisioning: true })
-        : await updateTour(form.tourId, isDirty
+        : await updateTour(isDirty
           ? { ...request, tourId: form.tourId, provisioning: true }
-          : { tourId: form.tourId, provisionOnly: true });
+          : { tourId: form.tourId, provisioning: true });
       applyResponse(savedTour);
     } catch (err) {
       logger.error(TAG, 'Failed to provision tour', err);
@@ -337,12 +337,12 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
       if (!tour.provisionedAt) {
         savedTour = isNew
           ? await provisionTour({ ...tourRequest, provisioning: true })
-          : await updateTour(form.tourId, isDirty
+          : await updateTour(isDirty
             ? { ...tourRequest, tourId: form.tourId, provisioning: true }
-            : { tourId: form.tourId, provisionOnly: true });
+            : { tourId: form.tourId, provisioning: true });
         applyResponse(savedTour);
       } else if (isDirty) {
-        savedTour = await updateTour(form.tourId, { ...tourRequest, tourId: form.tourId });
+        savedTour = await updateTour({ ...tourRequest, tourId: form.tourId });
         applyResponse(savedTour);
       }
       if (!savedTour.provisionedAt) {
