@@ -25,6 +25,7 @@ import { useOffline } from '../../context/OfflineContext';
 import StatusBanner from '../../components/events/StatusBanner';
 import ConfirmDialog from '../../components/artifacts/ConfirmDialog';
 import {
+  getLastUser,
   getOfflineProfile,
   getRememberedUsername,
   getUnlockMethodLabel,
@@ -78,9 +79,10 @@ export default function LoginScreen({
     let cancelled = false;
     const loadSavedSignIn = async () => {
       try {
-        const [rememberedUsername, profile, screenLock, label] = await Promise.all([
+        const [rememberedUsername, profile, lastUser, screenLock, label] = await Promise.all([
           getRememberedUsername(),
           getOfflineProfile(),
+          getLastUser(),
           isOfflineSupported ? hasDeviceScreenLock() : Promise.resolve(true),
           isOfflineSupported ? getUnlockMethodLabel() : Promise.resolve('device PIN'),
         ]);
@@ -90,7 +92,11 @@ export default function LoginScreen({
           setRememberMe(true);
         }
         setHasScreenLock(screenLock);
-        setSavedSignInUser(profile?.hasSavedPassword ? profile.username : null);
+        setSavedSignInUser(
+          profile?.hasSavedPassword
+            ? (lastUser?.userId === profile.userId && lastUser.loginName) || profile.username
+            : null,
+        );
         setUnlockLabel(label);
       } catch (err) {
         // Saved sign-in data is optional; never block sign-in.

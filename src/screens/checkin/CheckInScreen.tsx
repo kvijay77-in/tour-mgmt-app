@@ -42,6 +42,7 @@ import { getRiderById } from '../../services/api/riderApi';
 import { getRiderById as getCachedRiderById } from '../../services/database/riderStore';
 import { getCheckInsByRider } from '../../services/database/checkInStore';
 import { captureCheckInLocally, flushQueuedCheckIns } from '../../services/sync/checkInSync';
+import { readOnlyTourMessage } from '../../services/api/tourWriteGuard';
 import { OFFLINE_CACHE_ENABLED } from '../../services/offline/offlineDataService';
 import { evaluateCheckInAgainstHistory } from '../../utils/checkInValidation';
 import { publishDashboardCheckInEvent } from '../../services/dashboard/dashboardEvents';
@@ -525,6 +526,19 @@ export default function CheckInScreen() {
 
   const submitCheckIn = useCallback(async (riderId: string, method: CheckInMethod, overrideRequested: boolean = false) => {
     if (!tour || !riderId || !activeRide) return;
+    const readOnlyMessage = readOnlyTourMessage(tour.tourId);
+    if (readOnlyMessage) {
+      void playFailure('warning');
+      showStatusMessage({
+        kind: 'warning',
+        text: readOnlyMessage,
+        primaryAction: {
+          label: 'OK',
+          onPress: acknowledgeStatusAndReadyForNextScan,
+        },
+      });
+      return;
+    }
     if (!checkInType) {
       showStatusMessage({
         kind: 'warning',

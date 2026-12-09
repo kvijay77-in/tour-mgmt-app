@@ -160,7 +160,7 @@ export default function EventsHomeScreen({ navigation }: EventsHomeScreenProps) 
     <View style={styles.container}>
       <EventScreenHeader
         title="Events"
-        subtitle={tour?.name}
+        showTourChip
         onBack={hasHome ? goHome : undefined}
         backIcon="home"
         right={(

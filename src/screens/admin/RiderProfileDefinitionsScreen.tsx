@@ -16,7 +16,6 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { DESKTOP_MIN_WIDTH } from '../../constants/layout';
 import { useOffline } from '../../context/OfflineContext';
-import { useTour } from '../../context/TourContext';
 import { ApiError, isNetworkError } from '../../services/api/apiClient';
 import {
   listAdminRiderProfileConfig,
@@ -569,7 +568,6 @@ function ToggleField(props: {
 export default function RiderProfileDefinitionsScreen({ onClose }: RiderProfileDefinitionsScreenProps) {
   const { width } = useWindowDimensions();
   const { isOffline } = useOffline();
-  const { tour } = useTour();
   const isDesktop = Platform.OS === 'web' && width >= DESKTOP_MIN_WIDTH;
   const isReadOnlyMobile = !isDesktop;
 
@@ -855,7 +853,7 @@ export default function RiderProfileDefinitionsScreen({ onClose }: RiderProfileD
     <View style={styles.container}>
       <EventScreenHeader
         title="Rider profile definitions"
-        subtitle={tour?.name}
+        showTourChip
         onBack={onClose}
         right={!isReadOnlyMobile ? (
           <TouchableOpacity

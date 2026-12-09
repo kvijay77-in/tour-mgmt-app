@@ -87,6 +87,7 @@ import {
   getEffectiveAllowedTypeCodes,
   isActivityAvailableToUser,
 } from '../../utils/eventActivity';
+import { readOnlyTourMessage } from '../../services/api/tourWriteGuard';
 import { logger } from '../../utils/logger';
 import { hasPermission } from '../../utils/permissions';
 import ScanConfirmationCard from '../../components/events/ScanConfirmationCard';
@@ -327,7 +328,7 @@ export default function EventScanTab() {
     try {
       let result: EventOperationResult | null;
       if (OFFLINE_CACHE_ENABLED) {
-        const localId = await queueEventRecord(scanRecord, user?.userId ?? null);
+        const localId = await queueEventRecord(tourId, scanRecord, user?.userId ?? null);
         result = isOffline ? null : await processEventOperationNow(localId);
       } else {
         result = await sendEventRecordOnline(tourId, scanRecord);
@@ -341,7 +342,8 @@ export default function EventScanTab() {
       void playFailure('error');
       setBanner({
         kind: 'error',
-        message: OFFLINE_CACHE_ENABLED ? EVENT_SCAN_MESSAGES.SAVE_FAILED : describeUnexpectedEventError(error),
+        message: readOnlyTourMessage(tourId)
+          ?? (OFFLINE_CACHE_ENABLED ? EVENT_SCAN_MESSAGES.SAVE_FAILED : describeUnexpectedEventError(error)),
       });
     } finally {
       setIsSubmitting(false);

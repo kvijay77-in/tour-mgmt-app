@@ -28,6 +28,7 @@ import { RideSessionProvider } from '../context/RideSessionContext';
 import ChangePasswordScreen from '../screens/auth/ChangePasswordScreen';
 import SyncStatusScreen from '../screens/settings/SyncStatusScreen';
 import AdvancedSettingsScreen from '../screens/settings/AdvancedSettingsScreen';
+import ChangeTourScreen from '../screens/tour/ChangeTourScreen';
 import ArtifactsScreen from '../screens/admin/ArtifactsScreen';
 import RideStatusManagementScreen from '../screens/admin/RideStatusManagementScreen';
 import UserOnboardingScreen from '../screens/admin/UserOnboardingScreen';
@@ -74,6 +75,10 @@ function SyncStatusRoute({ navigation }: NativeStackScreenProps<AppStackParamLis
 
 function AdvancedSettingsRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'AdvancedSettings'>) {
   return <AdvancedSettingsScreen onClose={() => navigation.goBack()} />;
+}
+
+function ChangeTourRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'ChangeTour'>) {
+  return <ChangeTourScreen onClose={() => navigation.goBack()} />;
 }
 
 function ArtifactsRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'Artifacts'>) {
@@ -260,6 +265,11 @@ function AppStack() {
       <Stack.Screen
         name="Notifications"
         component={NotificationsRoute}
+        options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+      />
+      <Stack.Screen
+        name="ChangeTour"
+        component={ChangeTourRoute}
         options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
       />
       {canUseAdvancedSettings(user?.userRole) && (

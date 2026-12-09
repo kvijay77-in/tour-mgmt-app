@@ -212,6 +212,8 @@ async function processOperation(op: PendingOperation, interactive: boolean): Pro
   // Re-read: the operation may have been processed or discarded since the list was read.
   const fresh = await getPendingOperation(op.localId);
   if (!fresh || fresh.syncStatus !== 'PENDING') return { kind: 'skipped' };
+  // Captured for another tour: it waits until that tour is selected again.
+  if (fresh.tourId && fresh.tourId !== tourId) return { kind: 'skipped' };
 
   await markSyncing(fresh.localId);
   let result: HandlerResult;
@@ -273,7 +275,7 @@ async function runBatch(options: {
   const types = typesOfFamily(options.family);
   if (types.length === 0 || !canRun()) return summary;
 
-  const pending = await getPendingOperations(types, session.userId);
+  const pending = await getPendingOperations(types, session.userId, session.tourId);
   const now = Date.now();
   for (const op of pending) {
     if (op.localId === options.stopAtLocalId) break;
@@ -416,7 +418,7 @@ export function flushFamilyNow(family: OperationFamily): Promise<boolean> {
         return false;
       }
     }
-    const remaining = await getPendingOperations(typesOfFamily(family), session.userId);
+    const remaining = await getPendingOperations(typesOfFamily(family), session.userId, session.tourId);
     return remaining.length === 0;
   });
 }

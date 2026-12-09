@@ -16,6 +16,10 @@ class FakeDatabase {
       'occurrenceId', 'eventId', 'date', 'seq', 'status', PREVIOUS_OCCURRENCE_POLICY_COLUMN,
       'activityOverridesJson', 'linkedOccurrenceRef', 'updatedAt', 'lastSyncedAt',
     ])],
+    ['pending_operations', new Set([
+      'localId', 'operationType', 'payload', 'createdAt', 'syncStatus', 'syncError',
+      'retryCount', 'lastAttemptAt', 'nextAttemptAt', 'ownerUserId',
+    ])],
   ]);
   readonly cachedRows = [{ eventId: 'EVT-OLD', occurrenceId: 'EVT-OLD#2026-10-01#1' }];
   readonly statements: string[] = [];
@@ -48,13 +52,13 @@ class FakeDatabase {
 }
 
 describe('database migrations', () => {
-  it('applies v5 idempotently without disturbing cached records', async () => {
+  it('applies v5 and v6 idempotently without disturbing cached records', async () => {
     const db = new FakeDatabase();
 
     await runMigrations(db as unknown as SQLite.SQLiteDatabase);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(5);
-    expect(db.userVersion).toBe(5);
+    expect(LATEST_SCHEMA_VERSION).toBe(6);
+    expect(db.userVersion).toBe(6);
     expect(db.tables.get('events')).toEqual(new Set([
       'eventId', 'eventName', 'eventType', 'location', 'sequenceEnforced',
       'defaultAllowedTypeCodesJson', 'activitiesJson', 'updatedAt', 'lastSyncedAt',
@@ -62,13 +66,15 @@ describe('database migrations', () => {
     ]));
     expect(db.tables.get('event_occurrences')).toContain('selfServiceAllowed');
     expect(db.tables.get('event_occurrences')).not.toContain(PREVIOUS_OCCURRENCE_POLICY_COLUMN);
+    expect(db.tables.get('pending_operations')).toContain('tourId');
     expect(db.cachedRows).toEqual([{ eventId: 'EVT-OLD', occurrenceId: 'EVT-OLD#2026-10-01#1' }]);
 
     const statementCount = db.statements.length;
     await MIGRATIONS[4].up(db as unknown as SQLite.SQLiteDatabase);
+    await MIGRATIONS[5].up(db as unknown as SQLite.SQLiteDatabase);
     expect(db.statements).toHaveLength(statementCount);
     await runMigrations(db as unknown as SQLite.SQLiteDatabase);
     expect(db.statements).toHaveLength(statementCount);
-    expect(db.userVersion).toBe(5);
+    expect(db.userVersion).toBe(6);
   });
 });

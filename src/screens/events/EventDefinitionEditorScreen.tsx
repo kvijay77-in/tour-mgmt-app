@@ -897,7 +897,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader title={title} subtitle={isCreate ? tour?.name : original?.eventId} onBack={() => navigation.goBack()} />
+      <EventScreenHeader title={title} subtitle={isCreate ? undefined : original?.eventId} showTourChip={isCreate} onBack={() => navigation.goBack()} />
 
       {isLoading ? (
         <View style={styles.centered}><ActivityIndicator color={COLORS.primary} /></View>

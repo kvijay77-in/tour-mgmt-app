@@ -12,7 +12,7 @@ import {
   UpdateTourRequest,
   UpdateTourResponse,
 } from '../../types/api';
-import { USE_MOCK_DATA, MOCK_TOUR } from './mockData';
+import { USE_MOCK_DATA, MOCK_TOURS } from './mockData';
 
 const TOURS_PATH = '/v1/tours';
 
@@ -36,23 +36,38 @@ function extractTours(payload: unknown): Tour[] {
 }
 
 /**
- * Get the currently active tour.
+ * Get the currently active tours (GET /v1/tours/active).
+ *
+ * The endpoint returns a list shaped like GET /v1/tours ({ tours, count });
+ * a single tour object (the pre-multi-tour response) is still accepted.
  * Uses mock data when EXPO_PUBLIC_USE_MOCK_DATA is true.
  */
-export async function getActiveTour(): Promise<Tour | null> {
+export async function getActiveTours(): Promise<Tour[]> {
   if (USE_MOCK_DATA) {
-    return MOCK_TOUR;
+    return MOCK_TOURS;
   }
   try {
-    const response = await apiClient.get<Tour>(`${TOURS_PATH}/active`);
-    return response.data ?? null;
+    const response = await apiClient.get<unknown>(`${TOURS_PATH}/active`);
+    return extractActiveTours(response.data);
   } catch (error) {
     if (error instanceof ApiError && error.statusCode === 404) {
       // NO_ACTIVE_TOUR — normal when no tour is currently active
-      return null;
+      return [];
     }
     throw error;
   }
+}
+
+/** Accept both the list response and the legacy single-tour object. */
+export function extractActiveTours(payload: unknown): Tour[] {
+  if (isTourObject(payload)) return [payload];
+  return extractTours(payload).filter(isTourObject);
+}
+
+function isTourObject(value: unknown): value is Tour {
+  return Boolean(value)
+    && typeof value === 'object'
+    && typeof (value as Record<string, unknown>).tourId === 'string';
 }
 
 /**

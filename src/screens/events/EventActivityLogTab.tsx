@@ -131,7 +131,7 @@ export default function EventActivityLogTab() {
       if (record.syncStatus !== 'SYNCED') {
         await discardUnsyncedEventRecord(record.localId);
       } else {
-        const opLocalId = await queueEventRecordCancel(record, user?.userId ?? null, cancelReason);
+        const opLocalId = await queueEventRecordCancel(tourId, record, user?.userId ?? null, cancelReason);
         if (opLocalId && !isOffline) {
           await processEventOperationNow(opLocalId);
         }

@@ -594,7 +594,7 @@ export default function TourUserAssignmentScreen({ userId, navigation }: TourUse
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader title="Tour assignments" subtitle={tour?.name} onBack={() => navigation.goBack()} />
+      <EventScreenHeader title="Tour assignments" showTourChip onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {!tourId ? <StatusBanner kind="warning" message={TOUR_USER_MESSAGES.NO_TOUR} /> : null}
         {isOffline ? <StatusBanner kind="warning" message={TOUR_USER_MESSAGES.OFFLINE} /> : null}

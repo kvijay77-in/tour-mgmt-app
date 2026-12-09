@@ -33,6 +33,8 @@ export type AppStackParamList = {
   SyncStatus: undefined;
   /** Per-device offline sync settings (mobile, non-GUEST) */
   AdvancedSettings: undefined;
+  /** Pick the tour context and how it is remembered (several tours / tour managers) */
+  ChangeTour: undefined;
   Artifacts: undefined;
   RideStatusManagement: undefined;
   UserOnboarding: undefined;
