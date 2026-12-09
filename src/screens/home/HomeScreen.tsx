@@ -66,7 +66,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { user } = useAuth();
+  const { user, displayName } = useAuth();
   const { requestLogout, pendingCount, failedCount } = useSyncStatus();
   const { isOfflineSupported } = useOffline();
   const unsentCount = pendingCount + failedCount;
@@ -178,7 +178,7 @@ export default function HomeScreen() {
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setIsAccountMenuOpen(false)}>
           <View style={[styles.accountCard, { marginTop: Math.max(insets.top, 12) + 48 }]}>
             <View style={styles.accountInfo}>
-              <Text style={styles.accountName}>{user?.username}</Text>
+              <Text style={styles.accountName}>{displayName}</Text>
               <Text style={styles.accountMeta}>{user?.userRole}</Text>
               {orgName && <Text style={styles.accountMeta}>Organisation: {orgName}</Text>}
               {tour && <Text style={styles.accountMeta}>Tour: {tour.name} ({tour.tourId})</Text>}

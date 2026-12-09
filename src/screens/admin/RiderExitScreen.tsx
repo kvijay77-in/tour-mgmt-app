@@ -263,7 +263,7 @@ export default function RiderExitScreen({ navigation }: RiderExitScreenProps) {
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader title="Rider exit" subtitle={tour?.name} onBack={() => navigation.goBack()} />
+      <EventScreenHeader title="Rider exit" showTourChip onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {isOffline ? <StatusBanner kind="warning" message={RIDER_EXIT_MESSAGES.OFFLINE} /> : null}

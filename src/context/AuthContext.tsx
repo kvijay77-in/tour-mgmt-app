@@ -26,6 +26,7 @@ import {
   confirmSignIn,
   getCurrentUser,
   updatePassword,
+  fetchUserAttributes,
 } from 'aws-amplify/auth';
 import {
   AuthTokenRequest,
@@ -101,11 +102,30 @@ export type LoginResult =
   /** Another user's unsynced data is on this device; sign-in was not completed. */
   | { status: 'OTHER_USER_DATA'; userId: string; count: number; previousUsername: string | null };
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Name to show / pre-fill for the user. Cognito's username can be an internal
+ * UUID (also when the saved sign-in is reused), so a UUID is replaced by the
+ * account's email when it can be read.
+ */
+async function resolveLoginName(candidate: string | undefined): Promise<string | undefined> {
+  if (candidate && !UUID_PATTERN.test(candidate.trim())) return candidate;
+  try {
+    const attributes = await fetchUserAttributes();
+    return attributes.email || attributes.preferred_username || candidate;
+  } catch {
+    return candidate;
+  }
+}
+
 interface AuthContextValue {
   /** The authenticated user, or null if not logged in */
   user: AuthUser | null;
   /** True while checking for an existing session at startup */
   isLoading: boolean;
+  /** Name to show for the signed-in user: what they typed to sign in, else the Cognito username. */
+  displayName: string | null;
   /** True when a login or sign-out operation is in progress */
   isAuthenticating: boolean;
   /** Error message from the last auth operation */
@@ -136,6 +156,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue>({
   user: null,
+  displayName: null,
   isLoading: true,
   isAuthenticating: false,
   error: null,
@@ -179,6 +200,7 @@ interface AuthProviderProps {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [loginName, setLoginName] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -332,10 +354,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
     password?: string;
     /** undefined = keep the previous "Remember me" choice */
     rememberMe?: boolean;
+    /** Name typed on the sign-in screen (Cognito's username may be a UUID) */
+    loginName?: string;
   }): Promise<LoginResult> => {
     const { username, userId, userRoles, primaryRole, password, rememberMe } = params;
 
     const lastUser = await getLastUser();
+    const loginName = await resolveLoginName(
+      params.loginName ?? (lastUser?.userId === userId ? lastUser.loginName : undefined),
+    );
     if (lastUser && lastUser.userId !== userId) {
       const count = await countOperationsOwnedByOthers(userId).catch(() => 0);
       if (count > 0) {
@@ -348,7 +375,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       await clearOfflineSignIn();
     }
 
-    await recordOnlineSignIn({ username, userId, userRoles, password, rememberMe });
+    await recordOnlineSignIn({ username, userId, userRoles, password, rememberMe, loginName });
     await setReviewerSessionActive(isReviewBackendActive());
     setUser({ username, userId, userRole: primaryRole, userRoles });
     return { status: 'DONE' };
@@ -485,6 +512,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         primaryRole,
         password,
         rememberMe,
+        loginName: username,
       });
     }
 
@@ -529,7 +557,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setError(resolved.denial);
       return null;
     }
-    const confirmed = await authenticateDeviceOwner(`Sign in as ${resolved.profile.username}`);
+    const lastUser = await getLastUser();
+    const shownName = (lastUser?.userId === resolved.profile.userId && lastUser.loginName) || resolved.profile.username;
+    const confirmed = await authenticateDeviceOwner(`Sign in as ${shownName}`);
     if (!confirmed) return null;
 
     setIsAuthenticating(true);
@@ -635,6 +665,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           primaryRole,
           password: newPassword,
           rememberMe: options.rememberMe,
+          loginName: options.username,
         });
         if (outcome.status === 'OTHER_USER_DATA') {
           setError('Another user has unsynced data on this device. Sign in again to review it.');
@@ -696,8 +727,28 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const clearError = useCallback(() => setError(null), []);
 
+  // Cognito's username can be a UUID; show the name typed at sign-in instead.
+  useEffect(() => {
+    if (!user) {
+      setLoginName(null);
+      return;
+    }
+    let cancelled = false;
+    getLastUser()
+      .then((last) => {
+        if (!cancelled) setLoginName(last?.userId === user.userId ? last.loginName ?? null : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.userId]);
+
+  const displayName = user ? loginName ?? user.username : null;
+
   const value = useMemo<AuthContextValue>(() => ({
     user,
+    displayName,
     isLoading,
     isAuthenticating,
     error,
@@ -707,7 +758,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     logout,
     changePassword,
     clearError,
-  }), [user, isLoading, isAuthenticating, error, login, unlockWithDevice, completeNewPassword, logout, changePassword, clearError]);
+  }), [user, displayName, isLoading, isAuthenticating, error, login, unlockWithDevice, completeNewPassword, logout, changePassword, clearError]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

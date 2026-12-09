@@ -3,10 +3,13 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../constants/colors';
+import TourChip from '../tour/TourChip';
 
 export interface EventScreenHeaderProps {
   title: string;
   subtitle?: string;
+  /** Show the tour chip (tap to change tour, read-only marker) instead of the subtitle. */
+  showTourChip?: boolean;
   onBack?: () => void;
   backIcon?: 'arrow-back' | 'home';
   right?: React.ReactNode;
@@ -15,6 +18,7 @@ export interface EventScreenHeaderProps {
 export default function EventScreenHeader({
   title,
   subtitle,
+  showTourChip = false,
   onBack,
   backIcon = 'arrow-back',
   right,
@@ -36,7 +40,8 @@ export default function EventScreenHeader({
       ) : null}
       <View style={styles.titleWrap}>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
+        {showTourChip ? <TourChip light style={styles.tourChip} /> : null}
+        {!showTourChip && subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
       </View>
       {right}
     </View>
@@ -55,5 +60,6 @@ const styles = StyleSheet.create({
   backButton: { padding: 4 },
   titleWrap: { flex: 1, minWidth: 0 },
   title: { color: COLORS.white, fontSize: 20, fontWeight: '700' },
+  tourChip: { marginTop: 4 },
   subtitle: { color: COLORS.white, fontSize: 13, marginTop: 2, opacity: 0.85 },
 });

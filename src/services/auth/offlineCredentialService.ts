@@ -47,6 +47,8 @@ interface PasswordVerifier {
 export interface LastUser {
   userId: string;
   username: string;
+  /** Name the user typed to sign in (Cognito's username can be a UUID). */
+  loginName?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -142,13 +144,20 @@ export async function recordOnlineSignIn(params: {
   userRoles: string[];
   password?: string;
   rememberMe?: boolean;
+  /**
+   * What the user typed on the sign-in screen. Cognito's `username` can be an
+   * internal id (UUID), so this is what gets pre-filled next time.
+   */
+  loginName?: string;
 }): Promise<{ passwordSaved: boolean }> {
-  const { username, userId, userRoles, password, rememberMe } = params;
-  await setLastUser({ userId, username }).catch((error: unknown) =>
+  const { username, userId, userRoles, password, rememberMe, loginName } = params;
+  const previousLast = await getLastUser();
+  const keptLoginName = previousLast?.userId === userId ? previousLast.loginName : undefined;
+  await setLastUser({ userId, username, loginName: loginName || keptLoginName }).catch((error: unknown) =>
     logger.warn(TAG, 'Failed to record last user', error),
   );
   if (rememberMe !== undefined) {
-    await setRememberedUsername(rememberMe ? username : null).catch(() => undefined);
+    await setRememberedUsername(rememberMe ? loginName || username : null).catch(() => undefined);
   }
   if (!IS_MOBILE) return { passwordSaved: false };
 

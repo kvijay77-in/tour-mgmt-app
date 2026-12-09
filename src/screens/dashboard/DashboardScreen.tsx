@@ -113,15 +113,27 @@ export default function DashboardScreen() {
   const lastServerPullAtRef = useRef(0);
   const shouldSkipNextFocusRefreshRef = useRef(false);
 
+  // Roster cache lives in a ref (not read from `riders` state) so that
+  // `ensureRidersLoaded` keeps a stable identity. Depending on `riders` made the
+  // callback — and everything built on it, including the focus-refresh effect —
+  // change on every load of an empty roster (setRiders([]) is a new reference),
+  // which re-triggered fetchDashboard in an endless loop for tours with no riders.
+  const ridersCacheRef = useRef<{ tourId: string; roster: Rider[] } | null>(null);
+
   const ensureRidersLoaded = useCallback(async (): Promise<Rider[]> => {
     if (!tour) return [];
-    if (riders.length > 0) return riders;
+    const tourId = tour.tourId;
+    const cached = ridersCacheRef.current;
+    // Only reuse a non-empty roster; an empty one is re-fetched on the next
+    // explicit load so riders added later show up.
+    if (cached && cached.tourId === tourId && cached.roster.length > 0) return cached.roster;
     if (ridersLoadPromiseRef.current) {
       return ridersLoadPromiseRef.current;
     }
 
-    ridersLoadPromiseRef.current = loadRiders(tour.tourId)
+    ridersLoadPromiseRef.current = loadRiders(tourId)
       .then(({ data: roster }) => {
+        ridersCacheRef.current = { tourId, roster };
         setRiders(roster);
         return roster;
       })
@@ -130,7 +142,7 @@ export default function DashboardScreen() {
       });
 
     return ridersLoadPromiseRef.current;
-  }, [tour, riders]);
+  }, [tour]);
 
   const applyDashboardProgress = useCallback((
     targetRide: Ride,
@@ -281,10 +293,14 @@ export default function DashboardScreen() {
         await loadRideDashboard(sortedRides[0], true);
         return;
       } else if (sortedRides.length > 0) {
+        lastServerPullAtRef.current = Date.now();
         setError('No ride found for today.');
         setIsLoading(false);
         return;
       } else {
+        // Successful (empty) pull: record it so the focus-refresh staleness check
+        // does not immediately re-fetch a tour that simply has no rides yet.
+        lastServerPullAtRef.current = Date.now();
         setError('No rides found for this tour.');
         setIsLoading(false);
         return;

@@ -33,10 +33,10 @@ export default function ChangeTourScreen({ onClose }: ChangeTourScreenProps) {
   const unsentCount = pendingCount + failedCount;
 
   const handleConfirm = async (next: Tour, remember: TourRememberChoice) => {
-    const isSwitch = next.tourId !== tour?.tourId;
     await selectTour(next, remember);
-    // A switch remounts the app (this screen included) at Home; otherwise just close.
-    if (!isSwitch) onClose();
+    // Always close once the tour context is set. If the switch remounts the
+    // app, this screen is already gone and goBack is a harmless no-op.
+    onClose();
   };
 
   return (

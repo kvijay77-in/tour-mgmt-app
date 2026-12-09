@@ -510,7 +510,7 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
     <View style={styles.container}>
       <EventScreenHeader
         title="Hotels & Baggage"
-        subtitle={tour?.name}
+        showTourChip
         onBack={hasHome ? goHome : undefined}
         backIcon="home"
         right={(

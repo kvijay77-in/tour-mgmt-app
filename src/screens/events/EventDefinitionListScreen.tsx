@@ -81,7 +81,7 @@ export default function EventDefinitionListScreen({ navigation }: EventDefinitio
     <View style={styles.container}>
       <EventScreenHeader
         title="Event Definitions"
-        subtitle={tour?.name}
+        showTourChip
         onBack={() => navigation.goBack()}
         right={(
           <TouchableOpacity
