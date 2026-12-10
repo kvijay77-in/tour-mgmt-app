@@ -27,4 +27,11 @@ describe('notificationPushHandlers', () => {
     handlePushNotificationReceived(refresh);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
+
+  it('reads the screen from the target the backend sends', () => {
+    expect(resolvePushNavigationTarget({ tourId: 'TOT-2027', target: { screen: 'Applicants' } })).toEqual({
+      route: 'Applicants',
+      params: { tourId: 'TOT-2027' },
+    });
+  });
 });

@@ -45,3 +45,30 @@ export function saveIdSequenceConfig(
     ),
   );
 }
+
+export interface TourIdSequenceRows {
+  defaultRow?: IdSequenceConfigItem;
+  tourRow?: IdSequenceConfigItem;
+}
+
+/**
+ * The DEFAULT row and the tour's override. Administrators also see disabled
+ * rows, which the backend still applies. Throws when they cannot be read.
+ */
+export async function getTourIdSequenceRows(
+  tourId: string,
+  isAdministrator: boolean,
+): Promise<TourIdSequenceRows> {
+  let items: IdSequenceConfigItem[];
+  if (isAdministrator) {
+    const outcome = await listAdminIdSequenceConfigs();
+    if (outcome.kind === 'error') throw new Error(outcome.error.message);
+    items = outcome.data;
+  } else {
+    items = await listEnabledIdSequenceConfigs();
+  }
+  return {
+    defaultRow: items.find((item) => item.configId === DEFAULT_ID_SEQUENCE_CONFIG_ID),
+    tourRow: items.find((item) => item.configId === tourIdSequenceConfigId(tourId)),
+  };
+}

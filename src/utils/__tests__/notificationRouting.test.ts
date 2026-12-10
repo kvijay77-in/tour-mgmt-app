@@ -26,6 +26,17 @@ describe('notificationRouting', () => {
     });
   });
 
+  it('opens the applicants of the notified tour', () => {
+    expect(getNotificationNavigationTarget({ screen: 'Applicants', payload: { tourId: 'TOT-2027' } })).toEqual({
+      route: 'Applicants',
+      params: { tourId: 'TOT-2027' },
+    });
+    expect(getNotificationNavigationTarget({ screen: 'Applicants' })).toEqual({
+      route: 'Applicants',
+      params: undefined,
+    });
+  });
+
   it('maps backend compatibility aliases', () => {
     expect(getNotificationNavigationTarget({ screen: 'RideStatus' })).toEqual({
       route: 'MainTabs',

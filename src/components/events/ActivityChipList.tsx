@@ -18,7 +18,7 @@ export interface ActivityChipListProps {
 
 /** Badges for overrides that change the effective value on this occurrence only. */
 export function getOverrideBadges(
-  activity: Pick<EventActivity, 'enabled' | 'selfServiceAllowed'>,
+  activity: Pick<EventActivity, 'enabled' | 'selfServiceAllowed' | 'effect'>,
   override: ActivityOverride | undefined,
   event: Pick<EventDefinition, 'selfServiceAllowed'>,
   occurrence: Pick<EventOccurrence, 'selfServiceAllowed'> | null | undefined,
@@ -29,11 +29,14 @@ export function getOverrideBadges(
   }
   const selfServiceAllowed = getEffectiveSelfServiceAllowed(event, activity, occurrence, override);
   badges.push(selfServiceAllowed ? 'Self-service allowed' : 'Self-service not allowed');
-  if (typeof override?.selfServiceAllowed === 'boolean') {
-    const inherited = getEffectiveSelfServiceAllowed(event, activity, occurrence);
-    if (override.selfServiceAllowed !== inherited) {
-      badges.push(override.selfServiceAllowed ? 'Allowed (this day only)' : 'Not allowed (this day only)');
-    }
+  if (override?.selfServiceAllowed === false && getEffectiveSelfServiceAllowed(event, activity, occurrence)) {
+    badges.push('Not allowed (this day only)');
+  }
+  if (override?.opensOn || override?.closesOn) {
+    badges.push('Window changed (this day only)');
+  }
+  if (Object.values(override?.disabledInputOptions ?? {}).some((values) => values.length > 0)) {
+    badges.push('Options limited (this day only)');
   }
   if (override?.skipped === true) {
     badges.push('Skipped (this day only)');

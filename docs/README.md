@@ -1,12 +1,12 @@
 # Documentation
 
-_Last updated: 2026-11-19_
+_Last updated: 2026-12-10_
 
 Start with the [non-technical user guide](user-guide/README.md) if you are using the app. Developers should read the [requirements index](requirements/README.md), [architecture](design/architecture.md) and [development guide](guides/development.md).
 
 | Area | Contents |
 | --- | --- |
-| [Requirements](requirements/README.md) | One functional requirement topic per file |
+| [Requirements](requirements/README.md) | One functional requirement topic per file, including [applicant registration](requirements/applicants-registration.md) |
 | [Design](design/README.md) | Implemented app architecture and feature design, including [Test and Production variants](design/app-variants-and-environments.md) and [deployment](design/deployment.md) |
 | [Guides](guides/README.md) | Development, configuration, structure, EAS release, the [variant build guide](guides/eas-build-and-release.md) and [deployment](guides/deployment.md) |
 | [User guide](user-guide/README.md) | Role-based day-to-day instructions |

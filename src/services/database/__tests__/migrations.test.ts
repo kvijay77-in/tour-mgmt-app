@@ -52,18 +52,19 @@ class FakeDatabase {
 }
 
 describe('database migrations', () => {
-  it('applies v5 and v6 idempotently without disturbing cached records', async () => {
+  it('applies v5 to v7 idempotently without disturbing cached records', async () => {
     const db = new FakeDatabase();
 
     await runMigrations(db as unknown as SQLite.SQLiteDatabase);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(6);
-    expect(db.userVersion).toBe(6);
+    expect(LATEST_SCHEMA_VERSION).toBe(7);
+    expect(db.userVersion).toBe(7);
     expect(db.tables.get('events')).toEqual(new Set([
       'eventId', 'eventName', 'eventType', 'location', 'sequenceEnforced',
       'defaultAllowedTypeCodesJson', 'activitiesJson', 'updatedAt', 'lastSyncedAt',
-      'registrationEnabled', 'selfServiceAllowed',
+      'registrationEnabled', 'selfServiceAllowed', 'participantScope', 'startDate', 'endDate',
     ]));
+    expect(db.tables.get('event_occurrences')).toContain('endDate');
     expect(db.tables.get('event_occurrences')).toContain('selfServiceAllowed');
     expect(db.tables.get('event_occurrences')).not.toContain(PREVIOUS_OCCURRENCE_POLICY_COLUMN);
     expect(db.tables.get('pending_operations')).toContain('tourId');
@@ -72,9 +73,10 @@ describe('database migrations', () => {
     const statementCount = db.statements.length;
     await MIGRATIONS[4].up(db as unknown as SQLite.SQLiteDatabase);
     await MIGRATIONS[5].up(db as unknown as SQLite.SQLiteDatabase);
+    await MIGRATIONS[6].up(db as unknown as SQLite.SQLiteDatabase);
     expect(db.statements).toHaveLength(statementCount);
     await runMigrations(db as unknown as SQLite.SQLiteDatabase);
     expect(db.statements).toHaveLength(statementCount);
-    expect(db.userVersion).toBe(6);
+    expect(db.userVersion).toBe(7);
   });
 });

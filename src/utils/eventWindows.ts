@@ -90,3 +90,10 @@ export function validateDateRange(
   }
   return null;
 }
+
+/** "2026-02-12 #1", or "2026-02-12 to 2026-02-14 #1" for a multi-day occurrence. */
+export function formatOccurrenceLabel(
+  occurrence: Pick<EventOccurrence, 'date' | 'startDate' | 'endDate' | 'seq'>,
+): string {
+  return `${formatWindow(occurrenceWindow(occurrence))} #${occurrence.seq}`;
+}

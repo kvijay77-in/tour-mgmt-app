@@ -50,6 +50,8 @@ import {
   listDatesInRange,
   toLocalDateString,
 } from '../../utils/eventActivity';
+import { isApplicantEvent } from '../../utils/eventEffects';
+import { formatOccurrenceLabel, occurrenceWindow, validateDateRange } from '../../utils/eventWindows';
 import { logger } from '../../utils/logger';
 import { hasPermission } from '../../utils/permissions';
 import ConfirmDialog from '../../components/artifacts/ConfirmDialog';
@@ -78,8 +80,12 @@ type PendingAction =
 
 interface CreateForm {
   mode: 'single' | 'range';
+  /** Start date, or the first day of a range */
   date: string;
+  /** End date, or the last day of a range */
   toDate: string;
+  /** Single mode: until the end date is edited it follows the start date */
+  endEdited: boolean;
   seq: string;
   selfService: SelfServiceChoice;
   linkedOccurrenceRef: string | null;
@@ -93,6 +99,7 @@ interface BulkResult {
 
 interface EditForm {
   occurrence: EventOccurrence;
+  endDate: string;
   selfService: SelfServiceChoice;
   linkedOccurrenceRef: string | null;
 }
@@ -103,12 +110,11 @@ interface LinkCandidate {
 }
 
 type FormErrors = Partial<Record<'date' | 'toDate' | 'seq' | 'form', string>>;
-type SelfServiceChoice = 'inherit' | 'allowed' | 'notAllowed';
+/** Occurrences can only switch self-service off. */
+type SelfServiceChoice = 'inherit' | 'notAllowed';
 
 function toSelfServiceChoice(value: boolean | null | undefined): SelfServiceChoice {
-  if (value === true) return 'allowed';
-  if (value === false) return 'notAllowed';
-  return 'inherit';
+  return value === false ? 'notAllowed' : 'inherit';
 }
 
 function SelfServiceChoiceField({
@@ -121,8 +127,7 @@ function SelfServiceChoiceField({
   onChange: (value: SelfServiceChoice) => void;
 }) {
   const options: Array<{ value: SelfServiceChoice; label: string }> = [
-    { value: 'inherit', label: 'Follow event/activity' },
-    { value: 'allowed', label: 'Allowed' },
+    { value: 'inherit', label: 'Follow definition' },
     { value: 'notAllowed', label: 'Not allowed' },
   ];
   return (
@@ -154,10 +159,6 @@ function sortOccurrences(items: EventOccurrence[]): EventOccurrence[] {
 
 function isClosed(occurrence: EventOccurrence): boolean {
   return occurrence.status === OccurrenceStatus.COMPLETED || occurrence.status === OccurrenceStatus.CANCELLED;
-}
-
-function occurrenceLabel(occurrence: Pick<EventOccurrence, 'date' | 'seq'>): string {
-  return `${occurrence.date} #${occurrence.seq}`;
 }
 
 function parseSeq(value: string): number | null {
@@ -259,6 +260,8 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
   const linkRequests = useRef(new Set<string>());
 
   const activities = event ? [...event.activities].sort((a, b) => a.sequenceNo - b.sequenceNo) : [];
+  // Applicant events have no scanning, registrations or reconciliation.
+  const isApplicant = isApplicantEvent(event);
   const actionsDisabled = isOffline;
 
   useEffect(() => {
@@ -345,7 +348,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
       if (!others) {
         const eventsOutcome = await listEvents(tourId);
         others = eventsOutcome.kind === 'success'
-          ? eventsOutcome.data.filter((item) => item.eventId !== eventId)
+          ? eventsOutcome.data.filter((item) => item.eventId !== eventId && !isApplicantEvent(item))
           : [];
         setOtherEvents(others);
       }
@@ -402,7 +405,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
         if (outcome.kind === 'error') handleRowError(outcome.error);
         else {
           replaceOccurrence(outcome.data);
-          setToast(`Occurrence ${occurrenceLabel(occurrence)} started.`);
+          setToast(`Occurrence ${formatOccurrenceLabel(occurrence)} started.`);
         }
       } else if (pending.type === 'complete') {
         const outcome = await completeOccurrence(tourId, eventId, occurrence.occurrenceId);
@@ -410,7 +413,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
         else {
           const { outstandingMandatoryCount, ...completed } = outcome.data;
           replaceOccurrence(completed);
-          setToast(`Occurrence ${occurrenceLabel(occurrence)} completed. ${outstandingMandatoryCount ?? 0} mandatory rider-activity item(s) were outstanding.`);
+          setToast(`Occurrence ${formatOccurrenceLabel(occurrence)} completed. ${outstandingMandatoryCount ?? 0} mandatory rider-activity item(s) were outstanding.`);
         }
       } else {
         const reason = cancelReason.trim();
@@ -418,7 +421,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
         if (outcome.kind === 'error') handleRowError(outcome.error);
         else {
           replaceOccurrence(outcome.data);
-          setToast(`Occurrence ${occurrenceLabel(occurrence)} cancelled.`);
+          setToast(`Occurrence ${formatOccurrenceLabel(occurrence)} cancelled.`);
         }
       }
     } catch (err) {
@@ -433,9 +436,10 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
 
   const confirmContent = (() => {
     if (!pending) return { title: '', message: '', label: '' };
-    const label = occurrenceLabel(pending.occurrence);
+    const label = formatOccurrenceLabel(pending.occurrence);
     if (pending.type === 'start') {
-      return { title: 'Start occurrence', message: `Start ${label}? Scanning opens for this occurrence.`, label: 'Start' };
+      const opens = isApplicant ? 'Recording' : 'Scanning';
+      return { title: 'Start occurrence', message: `Start ${label}? ${opens} opens for this occurrence.`, label: 'Start' };
     }
     if (pending.type === 'complete') {
       let message = 'Checking outstanding mandatory items…';
@@ -448,17 +452,21 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
       }
       return { title: 'Complete occurrence', message, label: 'Complete' };
     }
-    return { title: 'Cancel occurrence', message: `Cancel ${label}? Scanning will no longer be possible.`, label: 'Cancel occurrence' };
+    const closes = isApplicant ? 'Recording' : 'Scanning';
+    return { title: 'Cancel occurrence', message: `Cancel ${label}? ${closes} will no longer be possible.`, label: 'Cancel occurrence' };
   })();
 
   // ---- Create ------------------------------------------------------------
 
   const openCreate = (mode: CreateForm['mode']) => {
     const today = toLocalDateString();
+    // Applicant registration usually runs for the whole event.
+    const fromEvent = mode === 'single' && isApplicant && Boolean(event?.startDate && event.endDate);
     setCreateForm({
       mode,
-      date: today,
-      toDate: today,
+      date: fromEvent ? event!.startDate! : today,
+      toDate: fromEvent ? event!.endDate! : today,
+      endEdited: fromEvent,
       seq: '1',
       selfService: 'inherit',
       linkedOccurrenceRef: null,
@@ -471,15 +479,20 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
     if (!createForm || !tourId) return;
     const errors: FormErrors = {};
     const seq = parseSeq(createForm.seq);
-    if (!isValidDateString(createForm.date)) errors.date = EVENT_VALIDATION_MESSAGES.DATE_FORMAT;
-    if (seq === null) errors.seq = EVENT_VALIDATION_MESSAGES.SEQ_POSITIVE;
-    if (createForm.mode === 'range') {
-      if (!isValidDateString(createForm.toDate)) errors.toDate = EVENT_VALIDATION_MESSAGES.DATE_FORMAT;
-      else if (!errors.date && createForm.toDate < createForm.date) errors.toDate = EVENT_VALIDATION_MESSAGES.DATE_RANGE_ORDER;
-      else if (!errors.date && listDatesInRange(createForm.date, createForm.toDate).length > MAX_BULK_DAYS) {
-        errors.toDate = `A range can cover at most ${MAX_BULK_DAYS} days.`;
-      }
+    const within = { opensOn: event?.startDate ?? undefined, closesOn: event?.endDate ?? undefined };
+    const dateError = (value: string) => (isValidDateString(value)
+      ? validateDateRange(value, null, { within, withinLabel: 'event' })
+      : EVENT_VALIDATION_MESSAGES.DATE_FORMAT);
+    const startError = dateError(createForm.date);
+    const endError = dateError(createForm.toDate);
+    if (startError) errors.date = startError;
+    if (endError) errors.toDate = endError;
+    else if (!startError && createForm.toDate < createForm.date) errors.toDate = EVENT_VALIDATION_MESSAGES.DATE_RANGE_ORDER;
+    else if (!startError && createForm.mode === 'range'
+      && listDatesInRange(createForm.date, createForm.toDate).length > MAX_BULK_DAYS) {
+      errors.toDate = `A range can cover at most ${MAX_BULK_DAYS} days.`;
     }
+    if (seq === null) errors.seq = EVENT_VALIDATION_MESSAGES.SEQ_POSITIVE;
     setCreateErrors(errors);
     if (Object.keys(errors).length > 0 || seq === null) return;
 
@@ -487,11 +500,10 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
     try {
       if (createForm.mode === 'single') {
         const body: CreateOccurrenceRequest = {
-          date: createForm.date,
+          startDate: createForm.date,
+          endDate: createForm.toDate,
           seq,
-          ...(createForm.selfService === 'inherit'
-            ? {}
-            : { selfServiceAllowed: createForm.selfService === 'allowed' }),
+          ...(createForm.selfService === 'notAllowed' ? { selfServiceAllowed: false } : {}),
           ...(createForm.linkedOccurrenceRef ? { linkedOccurrenceRef: createForm.linkedOccurrenceRef } : {}),
         };
         const outcome = await createOccurrence(tourId, eventId, body);
@@ -503,7 +515,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
         }
         setOccurrences((current) => sortOccurrences([...current, outcome.data]));
         setCreateForm(null);
-        setToast(`Occurrence ${occurrenceLabel(outcome.data)} created.`);
+        setToast(`Occurrence ${formatOccurrenceLabel(outcome.data)} created.`);
         return;
       }
 
@@ -511,11 +523,10 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
       setBulkResults([]);
       for (const date of listDatesInRange(createForm.date, createForm.toDate)) {
         const outcome = await createOccurrence(tourId, eventId, {
-          date,
+          startDate: date,
+          endDate: date,
           seq,
-          ...(createForm.selfService === 'inherit'
-            ? {}
-            : { selfServiceAllowed: createForm.selfService === 'allowed' }),
+          ...(createForm.selfService === 'notAllowed' ? { selfServiceAllowed: false } : {}),
         });
         if (outcome.kind === 'success') {
           results.push({ date, ok: true, message: 'Created' });
@@ -544,9 +555,21 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
     const { occurrence } = editForm;
     const body: UpdateOccurrenceRequest = {};
     if (editForm.selfService !== toSelfServiceChoice(occurrence.selfServiceAllowed)) {
-      body.selfServiceAllowed = editForm.selfService === 'inherit'
-        ? null
-        : editForm.selfService === 'allowed';
+      body.selfServiceAllowed = editForm.selfService === 'notAllowed' ? false : null;
+    }
+    const { opensOn: startDate, closesOn: storedEndDate } = occurrenceWindow(occurrence);
+    const endDate = editForm.endDate.trim();
+    if (endDate !== storedEndDate) {
+      const dateError = validateDateRange(startDate, endDate, {
+        required: true,
+        within: { opensOn: event?.startDate ?? undefined, closesOn: event?.endDate ?? undefined },
+        withinLabel: 'event',
+      });
+      if (dateError) {
+        setEditError(dateError);
+        return;
+      }
+      body.endDate = endDate;
     }
     if ((editForm.linkedOccurrenceRef ?? null) !== (occurrence.linkedOccurrenceRef ?? null)) {
       body.linkedOccurrenceRef = editForm.linkedOccurrenceRef;
@@ -566,7 +589,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
       }
       replaceOccurrence(outcome.data);
       setEditForm(null);
-      setToast(`Occurrence ${occurrenceLabel(occurrence)} updated.`);
+      setToast(`Occurrence ${formatOccurrenceLabel(occurrence)} updated.`);
     } catch (err) {
       logger.error(TAG, 'Updating occurrence failed', err);
       setEditError(describeUnexpectedEventError(err));
@@ -588,14 +611,12 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
     nextValue: boolean,
   ) => {
     if (!tourId || !event) return;
-    const inherited = field === 'enabled'
-      ? activity.enabled
-      : getEffectiveSelfServiceAllowed(event, activity, occurrence);
-    const body: UpsertActivityOverrideRequest = {
-      activityId: activity.activityId,
-      // Matching the inherited value clears the field instead of pinning it.
-      [field]: nextValue === inherited ? null : nextValue,
-    };
+    // Matching the inherited value clears the field instead of pinning it;
+    // self-service can only be switched off.
+    const value = field === 'enabled'
+      ? (nextValue === activity.enabled ? null : nextValue)
+      : (nextValue ? null : false);
+    const body: UpsertActivityOverrideRequest = { activityId: activity.activityId, [field]: value };
     const key = `${occurrence.occurrenceId}|${activity.activityId}|${field}`;
     setBusy(key, true);
     try {
@@ -606,7 +627,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
       }
       applyOverrideItems(occurrence, outcome.data);
       const fieldLabel = field === 'enabled' ? 'Enabled' : 'Self-service';
-      setToast(`${activity.name}: ${fieldLabel} ${nextValue ? 'on' : 'off'} for ${occurrenceLabel(occurrence)}.`);
+      setToast(`${activity.name}: ${fieldLabel} ${nextValue ? 'on' : 'off'} for ${formatOccurrenceLabel(occurrence)}.`);
     } catch (err) {
       logger.error(TAG, 'Quick override toggle failed', err);
       setBanner({ kind: 'error', message: describeUnexpectedEventError(err) });
@@ -673,11 +694,15 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
         {createErrors.form ? <StatusBanner kind="error" message={createErrors.form} /> : null}
         <View style={styles.formRow}>
           <View style={styles.formCell}>
-            <Text style={styles.label}>{isRange ? 'From date' : 'Date'} (YYYY-MM-DD)</Text>
+            <Text style={styles.label}>{isRange ? 'From date' : 'Start date'} (YYYY-MM-DD)</Text>
             <TextInput
-              accessibilityLabel={isRange ? 'From date' : 'Date'}
+              accessibilityLabel={isRange ? 'From date' : 'Start date'}
               editable={!disabled}
-              onChangeText={(date) => update({ date, linkedOccurrenceRef: null })}
+              onChangeText={(date) => update({
+                date,
+                linkedOccurrenceRef: null,
+                ...(isRange || createForm.endEdited ? {} : { toDate: date }),
+              })}
               placeholder="2026-02-12"
               placeholderTextColor={COLORS.textDisabled}
               style={[styles.input, createErrors.date ? styles.inputError : null]}
@@ -685,21 +710,19 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
             />
             {createErrors.date ? <Text style={styles.errorText}>{createErrors.date}</Text> : null}
           </View>
-          {isRange ? (
-            <View style={styles.formCell}>
-              <Text style={styles.label}>To date (YYYY-MM-DD)</Text>
-              <TextInput
-                accessibilityLabel="To date"
-                editable={!disabled}
-                onChangeText={(toDate) => update({ toDate })}
-                placeholder="2026-02-20"
-                placeholderTextColor={COLORS.textDisabled}
-                style={[styles.input, createErrors.toDate ? styles.inputError : null]}
-                value={createForm.toDate}
-              />
-              {createErrors.toDate ? <Text style={styles.errorText}>{createErrors.toDate}</Text> : null}
-            </View>
-          ) : null}
+          <View style={styles.formCell}>
+            <Text style={styles.label}>{isRange ? 'To date' : 'End date'} (YYYY-MM-DD)</Text>
+            <TextInput
+              accessibilityLabel={isRange ? 'To date' : 'End date'}
+              editable={!disabled}
+              onChangeText={(toDate) => update({ toDate, endEdited: true })}
+              placeholder="2026-02-20"
+              placeholderTextColor={COLORS.textDisabled}
+              style={[styles.input, createErrors.toDate ? styles.inputError : null]}
+              value={createForm.toDate}
+            />
+            {createErrors.toDate ? <Text style={styles.errorText}>{createErrors.toDate}</Text> : null}
+          </View>
           <View style={styles.formCellSmall}>
             <Text style={styles.label}>Sequence</Text>
             <TextInput
@@ -718,7 +741,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
           disabled={disabled}
           onChange={(selfService) => update({ selfService })}
         />
-        {!isRange && isValidDateString(createForm.date) ? (
+        {!isRange && !isApplicant && isValidDateString(createForm.date) ? (
           <LinkPicker
             value={createForm.linkedOccurrenceRef}
             candidates={linkCandidates[createForm.date]}
@@ -726,7 +749,8 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
             onChange={(linkedOccurrenceRef) => update({ linkedOccurrenceRef })}
           />
         ) : null}
-        {isRange ? <Text style={styles.hint}>Links to paired occurrences can be set per occurrence afterwards.</Text> : null}
+        {isRange ? <Text style={styles.hint}>Creates one single-day occurrence per date.</Text> : null}
+        {isRange && !isApplicant ? <Text style={styles.hint}>Links to paired occurrences can be set per occurrence afterwards.</Text> : null}
 
         {bulkResults.length > 0 ? (
           <View style={styles.results}>
@@ -767,17 +791,31 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
       <View style={styles.innerPanel}>
         <Text style={styles.panelTitle}>Edit occurrence</Text>
         {editError ? <StatusBanner kind="error" message={editError} /> : null}
+        <Text style={styles.label}>End date (YYYY-MM-DD)</Text>
+        <TextInput
+          accessibilityLabel="End date"
+          editable={!disabled}
+          onChangeText={(endDate) => {
+            setEditError(null);
+            setEditForm((current) => (current ? { ...current, endDate } : current));
+          }}
+          placeholderTextColor={COLORS.textDisabled}
+          style={styles.input}
+          value={editForm.endDate}
+        />
         <SelfServiceChoiceField
           value={editForm.selfService}
           disabled={disabled}
           onChange={(selfService) => setEditForm((current) => (current ? { ...current, selfService } : current))}
         />
-        <LinkPicker
-          value={editForm.linkedOccurrenceRef}
-          candidates={linkCandidates[occurrence.date]}
-          disabled={disabled}
-          onChange={(linkedOccurrenceRef) => setEditForm((current) => (current ? { ...current, linkedOccurrenceRef } : current))}
-        />
+        {!isApplicant ? (
+          <LinkPicker
+            value={editForm.linkedOccurrenceRef}
+            candidates={linkCandidates[occurrence.date]}
+            disabled={disabled}
+            onChange={(linkedOccurrenceRef) => setEditForm((current) => (current ? { ...current, linkedOccurrenceRef } : current))}
+          />
+        ) : null}
         <View style={styles.panelActions}>
           <TouchableOpacity accessibilityRole="button" onPress={() => setEditForm(null)} style={styles.secondaryButton}>
             <Text style={styles.secondaryButtonText}>Cancel</Text>
@@ -807,6 +845,10 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
           const selfService = event
             ? getEffectiveSelfServiceAllowed(event, activity, occurrence, override)
             : false;
+          // A switch cannot turn on what the definition or occurrence denies.
+          const canSelfService = event
+            ? getEffectiveSelfServiceAllowed(event, activity, occurrence)
+            : false;
           const badges = event ? getOverrideBadges(activity, override, event, occurrence) : [];
           const enabledKey = `${occurrence.occurrenceId}|${activity.activityId}|enabled`;
           const selfServiceKey = `${occurrence.occurrenceId}|${activity.activityId}|selfServiceAllowed`;
@@ -823,7 +865,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
               <View style={styles.activityControls}>
                 <View style={styles.toggle}>
                   <Switch
-                    accessibilityLabel={`${activity.name} enabled on ${occurrenceLabel(occurrence)}`}
+                    accessibilityLabel={`${activity.name} enabled on ${formatOccurrenceLabel(occurrence)}`}
                     disabled={disabled || busyKeys[enabledKey]}
                     onValueChange={(value) => void quickToggle(occurrence, activity, 'enabled', value)}
                     value={enabled}
@@ -832,8 +874,8 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
                 </View>
                 <View style={styles.toggle}>
                   <Switch
-                    accessibilityLabel={`${activity.name} self-service on ${occurrenceLabel(occurrence)}`}
-                    disabled={disabled || busyKeys[selfServiceKey]}
+                    accessibilityLabel={`${activity.name} self-service on ${formatOccurrenceLabel(occurrence)}`}
+                    disabled={disabled || busyKeys[selfServiceKey] || !canSelfService}
                     onValueChange={(value) => void quickToggle(occurrence, activity, 'selfServiceAllowed', value)}
                     value={selfService}
                   />
@@ -868,7 +910,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
         <View style={styles.occurrenceHeader}>
           <View style={styles.occurrenceInfo}>
             <View style={styles.occurrenceTitleRow}>
-              <Text style={styles.occurrenceTitle}>{occurrenceLabel(occurrence)}</Text>
+              <Text style={styles.occurrenceTitle}>{formatOccurrenceLabel(occurrence)}</Text>
               <OccurrenceStatusBadge status={occurrence.status} />
             </View>
             {occurrence.linkedOccurrenceRef ? (
@@ -879,9 +921,9 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
             ) : null}
           </View>
           <View style={styles.occurrenceActions}>
-            {event?.registrationEnabled && canManageRegistrations ? (
+            {!isApplicant && event?.registrationEnabled && canManageRegistrations ? (
               <TouchableOpacity
-                accessibilityLabel={`Registrations for ${occurrenceLabel(occurrence)}`}
+                accessibilityLabel={`Registrations for ${formatOccurrenceLabel(occurrence)}`}
                 accessibilityRole="button"
                 disabled={actionsDisabled}
                 onPress={() => navigation.navigate('OccurrenceRegistrations', {
@@ -914,9 +956,9 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
                 <Text style={styles.actionPrimaryText}>Complete</Text>
               </TouchableOpacity>
             ) : null}
-            {occurrence.status === OccurrenceStatus.ACTIVE && canScan ? (
+            {!isApplicant && occurrence.status === OccurrenceStatus.ACTIVE && canScan ? (
               <TouchableOpacity
-                accessibilityLabel={`Scan for ${occurrenceLabel(occurrence)}`}
+                accessibilityLabel={`Scan for ${formatOccurrenceLabel(occurrence)}`}
                 accessibilityRole="button"
                 onPress={() => navigation.navigate('EventOccurrence', {
                   eventId: occurrence.eventId,
@@ -931,7 +973,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
             ) : null}
             {occurrence.status !== OccurrenceStatus.PLANNED && canViewDashboard ? (
               <TouchableOpacity
-                accessibilityLabel={`Dashboard for ${occurrenceLabel(occurrence)}`}
+                accessibilityLabel={`Dashboard for ${formatOccurrenceLabel(occurrence)}`}
                 accessibilityRole="button"
                 onPress={() => navigation.navigate('EventOccurrence', {
                   eventId: occurrence.eventId,
@@ -961,6 +1003,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
                   setEditError(null);
                   setEditForm(isEditing ? null : {
                     occurrence,
+                    endDate: occurrenceWindow(occurrence).closesOn,
                     selfService: toSelfServiceChoice(occurrence.selfServiceAllowed),
                     linkedOccurrenceRef: occurrence.linkedOccurrenceRef ?? null,
                   });
@@ -971,7 +1014,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity
-              accessibilityLabel={`${isExpanded ? 'Hide' : 'Show'} activities for ${occurrenceLabel(occurrence)}`}
+              accessibilityLabel={`${isExpanded ? 'Hide' : 'Show'} activities for ${formatOccurrenceLabel(occurrence)}`}
               accessibilityRole="button"
               accessibilityState={{ expanded: isExpanded }}
               onPress={() => setExpanded((current) => ({ ...current, [occurrence.occurrenceId]: !isExpanded }))}

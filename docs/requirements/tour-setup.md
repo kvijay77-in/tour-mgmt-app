@@ -1,8 +1,12 @@
 # Tour setup and rides
 
-_Last updated: 2026-12-08_
+_Last updated: 2026-12-10_
 
 Administrators create and maintain tours and their dated rides. A ride defines its route stages (Start, zero or more Pit Stops, Finish), timing, float choices and participants. Start is always first and Finish always last; both are created automatically and remain locked. Administrators can add, edit, reorder and remove only Pit Stops. Only permitted administrators can add or modify rides or close them. Ride status governs the availability of today's check-ins, Not Riding and Quit Riding; past rides remain viewable but read-only.
+
+### ID formats
+
+Define/Update Tour shows the pre-registration ID and Rider ID formats: a default for all tours and an optional override per tour and per ID. Each format has a prefix (1–4 capital letters), a start number, a maximum and zero padding; the two prefixes of a tour must differ. Show the next IDs that will be issued. Administrators edit the formats; Super Users see them read-only. Once a tour has issued its first ID its formats cannot change. A saved tour override can be changed but not removed.
 
 ### Rider self-service settings
 
@@ -39,4 +43,4 @@ The backend can report more than one active tour (`GET /v1/tours/active`). The a
 - **Change tour** in the account menu (Home, Dashboard menu for users without Home, and the web side menu) and the tour chip in the headers open the same choice screen. Switching reloads the app for the new tour and starts again at Home.
 - Unsent items stay on the device under the tour they were captured for and are sent when that tour is selected again.
 
-Administrators and Super Users can also turn on **Show all tours** to choose a Planning or Completed tour. Their remembered tour is cleared only when it is archived or deleted. A tour that is not Active is **read-only**: data can be viewed, but no changes are allowed (check-ins, event records, ride and event changes, hotel updates, notifications for that tour and so on). Tour administration (define/update, provision, archive) stays available in Tour Management.
+Administrators and Super Users can also turn on **Show all tours** to choose a Planning or Completed tour. Their remembered tour is cleared only when it is archived or deleted. A tour that is not Active is **read-only**: data can be viewed, but no changes are allowed (check-ins, event records, ride and event changes, hotel updates, notifications for that tour and so on). The exception is [applicant registration](applicants-registration.md) on a provisioned Planning tour: event definitions, occurrences, records and applicant activity reminders can be changed there. Tour administration (define/update, provision, archive) stays available in Tour Management.

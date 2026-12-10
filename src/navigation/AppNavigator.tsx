@@ -40,6 +40,8 @@ import EventsHomeScreen from '../screens/events/EventsHomeScreen';
 import EventDefinitionListScreen from '../screens/events/EventDefinitionListScreen';
 import EventDefinitionEditorScreen from '../screens/events/EventDefinitionEditorScreen';
 import OccurrenceManagementScreen from '../screens/events/OccurrenceManagementScreen';
+import ApplicantsScreen from '../screens/events/ApplicantsScreen';
+import PersonalCodesScreen from '../screens/admin/PersonalCodesScreen';
 import OccurrenceRegistrationsScreen from '../screens/events/OccurrenceRegistrationsScreen';
 import EventOccurrenceTabNavigator from './EventOccurrenceTabNavigator';
 import BaggageReconciliationScreen from '../screens/events/BaggageReconciliationScreen';
@@ -138,6 +140,14 @@ function EventDefinitionEditorRoute({ route, navigation }: NativeStackScreenProp
 
 function OccurrenceManagementRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'OccurrenceManagement'>) {
   return <OccurrenceManagementScreen eventId={route.params.eventId} navigation={navigation} />;
+}
+
+function PersonalCodesRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'PersonalCodes'>) {
+  return <PersonalCodesScreen tourOnly={route.params?.tourOnly} onBack={() => navigation.goBack()} />;
+}
+
+function ApplicantsRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'Applicants'>) {
+  return <ApplicantsScreen notificationTourId={route.params?.tourId} navigation={navigation} />;
 }
 
 function OccurrenceRegistrationsRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'OccurrenceRegistrations'>) {
@@ -339,6 +349,12 @@ function AppStack() {
       )}
       {can(Permission.MANAGE_EVENT_OCCURRENCES) && (
         <Stack.Screen name="OccurrenceManagement" component={OccurrenceManagementRoute} />
+      )}
+      {can(Permission.MANAGE_PERSONAL_CODES) && (
+        <Stack.Screen name="PersonalCodes" component={PersonalCodesRoute} />
+      )}
+      {can(Permission.MANAGE_APPLICANTS) && (
+        <Stack.Screen name="Applicants" component={ApplicantsRoute} />
       )}
       {can(Permission.MANAGE_EVENT_REGISTRATIONS) && (
         <Stack.Screen name="OccurrenceRegistrations" component={OccurrenceRegistrationsRoute} />

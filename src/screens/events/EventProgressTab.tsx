@@ -23,6 +23,7 @@ import { DESKTOP_MIN_WIDTH } from '../../constants/layout';
 import { useOccurrenceDashboard } from '../../context/OccurrenceDashboardContext';
 import { EventDashboardRider } from '../../types/api';
 import { AppStackParamList } from '../../types/navigation';
+import { isApplicantEvent } from '../../utils/eventEffects';
 import {
   DashboardActivity,
   findRecord,
@@ -44,6 +45,7 @@ import StatusBanner from '../../components/events/StatusBanner';
 interface RiderRowProps {
   riderId: string;
   exited: boolean;
+  participantNoun: string;
   activities: readonly DashboardActivity[];
   statuses: Readonly<Record<string, ProgressStatus>>;
   zoomActivityId: string | null;
@@ -54,6 +56,7 @@ interface RiderRowProps {
 const RiderRow = React.memo(function RiderRow({
   riderId,
   exited,
+  participantNoun,
   activities,
   statuses,
   zoomActivityId,
@@ -62,7 +65,7 @@ const RiderRow = React.memo(function RiderRow({
 }: RiderRowProps) {
   return (
     <TouchableOpacity
-      accessibilityLabel={`Rider ${riderId}${exited ? ', exited tour' : ''}`}
+      accessibilityLabel={`${participantNoun} ${riderId}${exited ? ', exited tour' : ''}`}
       accessibilityRole="button"
       onPress={() => onPress(riderId)}
       style={styles.row}
@@ -106,6 +109,8 @@ export default function EventProgressTab() {
 
   const activityIds = useMemo(() => activities.map((activity) => activity.activityId), [activities]);
   const zoomActivity = activities.find((activity) => activity.activityId === activityFilter) ?? null;
+  const isApplicant = isApplicantEvent(event);
+  const participantNoun = isApplicant ? 'Applicant' : 'Rider';
   const records = dashboard?.records;
 
   const rows = useMemo(() => {
@@ -137,14 +142,14 @@ export default function EventProgressTab() {
     }
     const t = getOverallTotals(summary, riderStatuses, activityIds);
     return [
-      { label: 'Total riders', value: t.totalRiders },
+      { label: isApplicant ? 'Total applicants' : 'Total riders', value: t.totalRiders },
       { label: 'Fully done', value: t.fullyDone },
       { label: 'With pending', value: t.withPending },
       { label: 'Outstanding mandatory', value: t.outstandingMandatory },
       ...(t.registered !== null ? [{ label: 'Registered', value: t.registered }] : []),
       ...(t.flagged !== null ? [{ label: 'Flagged', value: t.flagged }] : []),
     ];
-  }, [summary, zoomActivity, riderStatuses, activityIds]);
+  }, [summary, zoomActivity, riderStatuses, activityIds, isApplicant]);
 
   const openRider = useCallback((riderId: string) => setSelectedRiderId(riderId), []);
 
@@ -155,6 +160,7 @@ export default function EventProgressTab() {
       <RiderRow
         riderId={item.riderId}
         exited={isExitedTourRider(rider?.status)}
+        participantNoun={participantNoun}
         activities={activities}
         statuses={item.statuses}
         zoomActivityId={zoomActivity?.activityId ?? null}
@@ -162,11 +168,11 @@ export default function EventProgressTab() {
         onPress={openRider}
       />
     );
-  }, [ridersById, zoomActivity, records, activities, openRider]);
+  }, [ridersById, zoomActivity, records, activities, openRider, participantNoun]);
 
   const linkedRef = occurrence?.linkedOccurrenceRef ?? null;
   const renderReconciliationTile = () => {
-    if (!linkedRef) return null;
+    if (!linkedRef || isApplicant) return null;
     const text = reconciliation
       ? `${reconciliation.loadedCount} loaded vs ${reconciliation.unloadedCount} unloaded`
       : reconciliationError?.message ?? 'Not available';
@@ -246,7 +252,7 @@ export default function EventProgressTab() {
         contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
         data={rows}
         keyExtractor={(row) => row.riderId}
-        ListEmptyComponent={dashboard ? <Text style={styles.empty}>No riders to show.</Text> : null}
+        ListEmptyComponent={dashboard ? <Text style={styles.empty}>No {participantNoun.toLowerCase()}s to show.</Text> : null}
         ListHeaderComponent={header}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void reload()} />}
         renderItem={renderItem}

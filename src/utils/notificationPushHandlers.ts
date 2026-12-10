@@ -9,8 +9,10 @@ export function extractPushPayload(data: unknown): Record<string, unknown> {
 
 export function resolvePushNavigationTarget(data: unknown): NotificationNavigationTarget {
   const payload = extractPushPayload(data);
+  // The backend sends the rule's target as `data.target`.
+  const screen = payload.screen ?? extractPushPayload(payload.target).screen;
   return getNotificationNavigationTarget({
-    screen: typeof payload.screen === 'string' ? payload.screen : undefined,
+    screen: typeof screen === 'string' ? screen : undefined,
     payload,
   });
 }

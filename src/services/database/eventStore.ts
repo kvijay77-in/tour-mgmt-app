@@ -14,9 +14,11 @@ import {
   EventOccurrence,
   EventType,
   OccurrenceStatus,
+  ParticipantScope,
   RiderBaggageStatus,
   TourUserAssignment,
 } from '../../types/models';
+import { isWithinWindow, occurrenceWindow } from '../../utils/eventWindows';
 
 const memory = {
   events: new Map<string, EventDefinition>(),
@@ -103,8 +105,9 @@ async function writeEvent(event: EventDefinition): Promise<void> {
   await db.runAsync(
     `INSERT OR REPLACE INTO events
       (eventId, eventName, eventType, location, sequenceEnforced, defaultAllowedTypeCodesJson,
-       registrationEnabled, selfServiceAllowed, activitiesJson, updatedAt, lastSyncedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       registrationEnabled, selfServiceAllowed, participantScope, startDate, endDate,
+       activitiesJson, updatedAt, lastSyncedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       event.eventId,
       event.eventName,
@@ -114,6 +117,9 @@ async function writeEvent(event: EventDefinition): Promise<void> {
       JSON.stringify(event.defaultAllowedTypeCodes ?? []),
       event.registrationEnabled ? 1 : 0,
       event.selfServiceAllowed ? 1 : 0,
+      event.participantScope ?? null,
+      event.startDate ?? null,
+      event.endDate ?? null,
       JSON.stringify(event.activities ?? []),
       event.updatedAt ?? null,
       new Date().toISOString(),
@@ -154,6 +160,9 @@ export function mapRowToEvent(row: Record<string, unknown>): EventDefinition {
     defaultAllowedTypeCodes: parseJson<string[]>(row.defaultAllowedTypeCodesJson, []),
     registrationEnabled: (row.registrationEnabled as number) === 1,
     selfServiceAllowed: (row.selfServiceAllowed as number) === 1,
+    participantScope: (row.participantScope as ParticipantScope | null) ?? undefined,
+    startDate: (row.startDate as string | null) ?? null,
+    endDate: (row.endDate as string | null) ?? null,
     activities: parseJson<EventActivity[]>(row.activitiesJson, []),
     updatedAt: (row.updatedAt as string | null) ?? undefined,
   };
@@ -196,8 +205,8 @@ async function writeOccurrence(occurrence: EventOccurrence): Promise<void> {
   await db.runAsync(
     `INSERT OR REPLACE INTO event_occurrences
       (occurrenceId, eventId, date, seq, status, selfServiceAllowed, activityOverridesJson,
-       linkedOccurrenceRef, updatedAt, lastSyncedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       linkedOccurrenceRef, startDate, endDate, updatedAt, lastSyncedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       occurrence.occurrenceId,
       occurrence.eventId,
@@ -207,6 +216,8 @@ async function writeOccurrence(occurrence: EventOccurrence): Promise<void> {
       occurrence.selfServiceAllowed == null ? null : occurrence.selfServiceAllowed ? 1 : 0,
       JSON.stringify(occurrence.activityOverrides ?? []),
       occurrence.linkedOccurrenceRef ?? null,
+      occurrence.startDate ?? null,
+      occurrence.endDate ?? null,
       occurrence.updatedAt ?? null,
       new Date().toISOString(),
     ],
@@ -215,6 +226,7 @@ async function writeOccurrence(occurrence: EventOccurrence): Promise<void> {
 
 export async function getOccurrences(filter?: {
   eventId?: string;
+  /** Occurrences whose start-to-end window covers this day */
   date?: string;
   status?: OccurrenceStatus;
 }): Promise<EventOccurrence[]> {
@@ -222,7 +234,7 @@ export async function getOccurrences(filter?: {
     return [...memory.occurrences.values()]
       .filter((occurrence) =>
         (!filter?.eventId || occurrence.eventId === filter.eventId) &&
-        (!filter?.date || occurrence.date === filter.date) &&
+        (!filter?.date || isWithinWindow(filter.date, occurrenceWindow(occurrence))) &&
         (!filter?.status || occurrence.status === filter.status))
       .sort((a, b) => a.date.localeCompare(b.date) || a.seq - b.seq);
   }
@@ -234,8 +246,8 @@ export async function getOccurrences(filter?: {
     params.push(filter.eventId);
   }
   if (filter?.date) {
-    clauses.push('date = ?');
-    params.push(filter.date);
+    clauses.push('date <= ? AND COALESCE(endDate, date) >= ?');
+    params.push(filter.date, filter.date);
   }
   if (filter?.status) {
     clauses.push('status = ?');
@@ -270,6 +282,8 @@ export function mapRowToOccurrence(row: Record<string, unknown>): EventOccurrenc
     eventId: row.eventId as string,
     dateSeq: `${date}#${seq}`,
     date,
+    startDate: (row.startDate as string | null) ?? date,
+    endDate: (row.endDate as string | null) ?? date,
     seq,
     status: row.status as OccurrenceStatus,
     selfServiceAllowed: row.selfServiceAllowed == null

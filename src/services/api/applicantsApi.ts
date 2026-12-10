@@ -5,9 +5,13 @@
  */
 
 import { apiClient } from './apiClient';
-import { EventApiOutcome, run } from './eventsApi';
+import { createApplicantRecord, describeUnexpectedEventError, EventApiOutcome, run } from './eventsApi';
 import type { ListApplicantsQuery, ListApplicantsResponse } from '../../types/api';
 import type { Applicant } from '../../types/models';
+import type { ApplicantAction } from '../../utils/applicantActions';
+import { logger } from '../../utils/logger';
+
+const TAG = 'applicantsApi';
 
 /** Largest page the backend serves. */
 export const APPLICANT_PAGE_SIZE = 100;
@@ -56,4 +60,49 @@ export function getApplicant(
   return run<Applicant>((options) =>
     apiClient.get(`${applicantsPath(tourId)}/${encodeURIComponent(preRegistrationId)}`, options),
   );
+}
+
+export interface ApplicantActionResult {
+  preRegistrationId: string;
+  ok: boolean;
+  /** Rider ID given by an allocation */
+  riderId?: string | null;
+  /** Failure reason */
+  message?: string;
+}
+
+/**
+ * Records the action for each applicant, one at a time and in the given order
+ * (there is no batch endpoint). A failure does not stop the rest.
+ */
+export async function runApplicantAction(
+  tourId: string,
+  action: ApplicantAction,
+  preRegistrationIds: readonly string[],
+  options: { manualRiderId?: string; onResult?: (result: ApplicantActionResult) => void } = {},
+): Promise<ApplicantActionResult[]> {
+  const results: ApplicantActionResult[] = [];
+  const manualRiderId = options.manualRiderId?.trim();
+  for (const preRegistrationId of preRegistrationIds) {
+    let result: ApplicantActionResult;
+    try {
+      const outcome = await createApplicantRecord(tourId, action.eventId, action.occurrenceId, {
+        activityId: action.activityId,
+        participantId: preRegistrationId,
+        method: 'MANUAL',
+        timestamp: new Date().toISOString(),
+        ...(action.decision ? { decision: action.decision } : {}),
+        ...(manualRiderId ? { manualRiderId } : {}),
+      });
+      result = outcome.kind === 'success'
+        ? { preRegistrationId, ok: true, riderId: outcome.data.participant?.riderId }
+        : { preRegistrationId, ok: false, message: outcome.error.message };
+    } catch (error) {
+      logger.warn(TAG, 'Applicant action failed', error);
+      result = { preRegistrationId, ok: false, message: describeUnexpectedEventError(error) };
+    }
+    results.push(result);
+    options.onResult?.(result);
+  }
+  return results;
 }

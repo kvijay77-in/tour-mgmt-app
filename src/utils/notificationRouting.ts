@@ -5,7 +5,8 @@ export type NotificationTargetScreen =
   | 'DASHBOARD'
   | 'RIDE_INFO'
   | 'EVENTS_HOME'
-  | 'HOTEL_MANAGEMENT';
+  | 'HOTEL_MANAGEMENT'
+  | 'APPLICANTS';
 
 const ALLOWED_TARGET_SCREENS: NotificationTargetScreen[] = [
   'NOTIFICATIONS',
@@ -13,6 +14,7 @@ const ALLOWED_TARGET_SCREENS: NotificationTargetScreen[] = [
   'RIDE_INFO',
   'EVENTS_HOME',
   'HOTEL_MANAGEMENT',
+  'APPLICANTS',
 ];
 
 const TARGET_SCREEN_ALIASES: Record<string, NotificationTargetScreen> = {
@@ -53,6 +55,10 @@ export function getNotificationNavigationTarget(params: {
       return { route: 'EventsHome', params: undefined };
     case 'HOTEL_MANAGEMENT':
       return { route: 'HotelManagement', params: undefined };
+    case 'APPLICANTS': {
+      const tourId = params.payload?.tourId;
+      return { route: 'Applicants', params: typeof tourId === 'string' && tourId ? { tourId } : undefined };
+    }
     case 'RIDE_INFO': {
       const ride = params.payload?.ride;
       if (ride && typeof ride === 'object') {

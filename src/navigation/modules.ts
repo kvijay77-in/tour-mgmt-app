@@ -90,6 +90,13 @@ export const MODULE_SECTIONS: ModuleSection[] = [
           || hasPermission(user.userRole, Permission.MANAGE_EVENT_OCCURRENCES),
         getTarget: () => ({ route: 'EventsHome', params: undefined }),
       },
+      {
+        id: 'applicants',
+        title: 'Applicants',
+        icon: 'how-to-reg',
+        isVisible: can(Permission.MANAGE_APPLICANTS),
+        getTarget: () => ({ route: 'Applicants', params: undefined }),
+      },
     ],
   },
   {
@@ -131,6 +138,13 @@ export const MODULE_SECTIONS: ModuleSection[] = [
         icon: 'perm-media',
         isVisible: isAdministrator,
         getTarget: () => ({ route: 'Artifacts', params: undefined }),
+      },
+      {
+        id: 'personal-codes',
+        title: 'Personal codes',
+        icon: 'pin',
+        isVisible: can(Permission.MANAGE_PERSONAL_CODES),
+        getTarget: () => ({ route: 'PersonalCodes', params: undefined }),
       },
       {
         id: 'user-onboarding',

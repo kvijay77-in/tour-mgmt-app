@@ -1,10 +1,12 @@
 # Events and hotels design
 
-_Last updated: 2026-10-01_
+_Last updated: 2026-12-10_
 
-`AppNavigator.tsx` registers `EventsHome`, `EventDefinitionList`, `EventDefinitionEditor`, `OccurrenceManagement`, `OccurrenceRegistrations`, `EventOccurrence` (tabbed dashboard: Event progress | Scan | Activity Log), `BaggageReconciliation`, `RiderProgress`, `HotelManagement`, `HotelAllocationUpload`, `HotelAllocationAdjust` and `RiderExit` behind permission gates. The Events and Hotels & Baggage Home tiles use the same gates through `src/navigation/modules.ts`.
+`AppNavigator.tsx` registers `Applicants`, `EventsHome`, `EventDefinitionList`, `EventDefinitionEditor`, `OccurrenceManagement`, `OccurrenceRegistrations`, `EventOccurrence` (tabbed dashboard: Event progress | Scan | Activity Log), `BaggageReconciliation`, `RiderProgress`, `HotelManagement`, `HotelAllocationUpload`, `HotelAllocationAdjust` and `RiderExit` behind permission gates. The Events and Hotels & Baggage Home tiles use the same gates through `src/navigation/modules.ts`.
 
-**Events screen (`EventsHome`)**: lists today's occurrences grouped by event (name, location; row = `#seq`, status badge, chevron). ACTIVE/COMPLETED rows open `EventOccurrence` when the user has at least one permitted tab; PLANNED/CANCELLED rows are disabled. PS_x/Hotel Staff see an occurrence only if an activity is available to them or they have VIEW_DASHBOARD. A compact "Manage" section (online only) links to definitions, per-event occurrences and per-occurrence registrations, by permission.
+**Events screen (`EventsHome`)**: lists the occurrences whose dates cover today (`activeOn`) grouped by event (name, location; row = date or date range and `#seq`, status badge, chevron). ACTIVE/COMPLETED rows open `EventOccurrence` when the user has at least one permitted tab; PLANNED/CANCELLED rows are disabled. PS_x/Hotel Staff see an occurrence only if an activity is available to them or they have VIEW_DASHBOARD. A compact "Manage" section (online only) links to definitions, applicants, per-event occurrences and per-occurrence registrations, by permission.
+
+Quick controls under a row come from `getQuickActions` (`utils/occurrenceQuickActions.ts`): Start for a `PLANNED` occurrence whose window covers today's UTC date (the backend compares UTC dates), Complete and Cancel for an `ACTIVE` one. They need `MANAGE_EVENT_OCCURRENCES`, are disabled offline or when `allowsEventWrites(tour)` is false, confirm through `ConfirmDialog` and reload the list afterwards.
 
 `EventSessionContext.tsx` carries the selected event/occurrence session across screens and queue counters. `eventsApi.ts` and `hotelsApi.ts` send requests through the shared HTTP client; `eventBootstrapService.ts` loads local event data and `eventDashboardService.ts` prepares dashboard views. `eventStore.ts`, `eventRecordStore.ts` and `hotelStayStore.ts` hold mobile cached data; `eventSyncService.ts` handles supported pending event records. Hotel management and allocation changes require a live connection.
 
@@ -25,19 +27,31 @@ flowchart TD
 
 Scanning resolves the code type before presenting an activity confirmation; a rider QR code cannot silently be used as a baggage code. Occurrence status and activity assignment limit choices. Administrators can edit definitions and occurrences; Super Users can manage occurrences; assigned crew can scan eligible activities. The UI has its own `Permission.MANAGE_EVENT_OCCURRENCES` identifier in `src/types/models.ts`; **backend permission names and semantics must be checked against [backend RBAC](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/rbac.md)** rather than treating the client identifier as a backend contract.
 
-Event registration defaults off. When enabled, rider registration is required for event records and can be changed only while an occurrence is `PLANNED`; when disabled, every rider on the tour counts as registered. Event definition, activity, occurrence and activity-override self-service settings are independent nullable/optional policy levels, not informational badges. The resolution order is:
+Event registration defaults off. When enabled, rider registration is required for event records and can be changed only while an occurrence is `PLANNED`; when disabled, every rider on the tour counts as registered.
 
 `OccurrenceRegistrationsScreen.tsx` reads the registrations endpoint through `eventsApi.ts`, uses `NameDirectoryContext` for staff rider selection, and permits changes only online while the occurrence is `PLANNED`. Its route and entry actions are gated by `MANAGE_EVENT_REGISTRATIONS`. Expected registration failures use `getEventErrorMessage`; `EventScanTab` formats `RIDER_NOT_REGISTERED_FOR_EVENT` with the scanned rider ID. Per S-6, the scan rejection has no registration shortcut because the occurrence must be active to scan but planned to change registrations.
 
-| Level (first set wins) | Meaning |
-| --- | --- |
-| Occurrence activity override | Per-activity choice for one occurrence; `null` clears it |
-| Occurrence | Setting for all activities on one occurrence; `null` returns to inheritance |
-| Activity definition | Default for one activity across occurrences |
-| Event definition | Default for activities without a more specific value |
-| Default | Not allowed |
+## Self-service gate
 
-For example, with event self-service disabled, an activity set to allowed is allowed on ordinary occurrences. An occurrence-level not-allowed value overrides it for every activity on that date, while a single activity override can explicitly allow one activity again. `getEffectiveSelfServiceAllowed` in `src/utils/eventActivity.ts` is the shared client resolver. The former informational event self-service setting was removed; SQLite schema v5 replaces its cached columns with registration and policy fields while retaining cached event and occurrence records. Event dashboard activity cells and rider-detail timelines do not include a check-in method, so they cannot show the `Self` label there (BC-3).
+`getEffectiveSelfServiceAllowed` in `src/utils/eventActivity.ts` mirrors the backend and is used for display only. It is false when the event, activity, occurrence or override value is explicitly `false`, or when the activity effect is staff-only (`SET_STATUS`, `ALLOCATE_RIDER_ID`). Otherwise the activity value, else the event value, must be `true`. Occurrence and override controls therefore write only `false` or `null`, and the occurrence self-service switch is disabled when the definition or occurrence already denies. SQLite schema v5 holds the cached policy fields. Event dashboard activity cells and rider-detail timelines do not include a check-in method, so they cannot show the `Self` label there (BC-3).
+
+## Participant scope, dates and effects
+
+- `utils/eventEffects.ts` holds the effects and input types allowed per `participantScope`, the staff-only effects, the extension fields sent on save and the client validation of the editor.
+- `utils/eventWindows.ts` resolves windows (override, else activity, else occurrence, clipped to the occurrence), validates date ranges and formats occurrence labels. "Open today" uses the UTC date.
+- `EventDefinitionEditorScreen` has the scope selector (locked once occurrences exist), event dates and per-activity window, effect, decision options, eligible statuses, input fields (`InputFieldsEditor`, `ActivityEffectFields`) and notify-on-record rule.
+- `OccurrenceManagementScreen` takes start and end dates (applicant events default to the event dates), edits the end date while open, and generates single-day windows for a range. For applicant events it hides Scan, Registrations and the linked-occurrence picker.
+- `ActivityOverrideEditor` also overrides the window and switches input options off. `utils/overrideRequest.ts` builds the request: cleared fields are sent as `null`, except `skipped`, which the backend rejects as `null`; it is omitted, or sent as `false` when a value is stored.
+- On applicant events the occurrence tabs are Event progress and Activity Log only. Names in the log come from the dashboard rows, because pre-registration IDs are not in the name directory.
+- Offline, SQLite schema v7 caches `participantScope` and the start and end dates, and "today" matches any day of an occurrence's window.
+
+## Applicants
+
+`ApplicantsScreen` (route `Applicants`, `MANAGE_APPLICANTS`, online-only) loads all applicants (`applicantsApi.listAllApplicants`), the tour's applicant events and one `ACTIVE` occurrence of each (preferring one that covers today). `utils/applicantActions.ts` derives the actions from the activities: decision options of `SET_STATUS`, `ALLOCATE_RIDER_ID` and `WITHDRAW_PARTICIPANT`, each limited to open, enabled activities and to eligible statuses with an allowed transition (`utils/applicantStatus.ts`). The backend also checks prerequisites.
+
+- **Web** (width from `DESKTOP_MIN_WIDTH`): table with status chips, search, row selection and a bulk bar; a row opens `ApplicantDetailPanel` as a side drawer.
+- **Mobile:** list with the same selection; the detail panel is a full-screen sheet.
+- `ApplicantActionDialog` confirms, then `runApplicantAction` posts one record per applicant in pre-registration order and reports each result. Allocation shows the next Rider ID (from the tour's format and `riderSeq`), accepts a manual ID for a single applicant and warns about missing personal codes.
 
 See [requirements](../requirements/events-hotels-baggage.md) and the [backend API reference](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/api-reference.md).
 

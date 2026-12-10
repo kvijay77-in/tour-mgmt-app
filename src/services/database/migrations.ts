@@ -365,6 +365,18 @@ export const MIGRATIONS: Migration[] = [
       await addColumnIfMissing(db, 'pending_operations', 'tourId', 'TEXT');
     },
   },
+  {
+    version: 7,
+    description: 'Registration workflow: participant scope and date windows of cached events',
+    up: async (db) => {
+      // NULL means a tour-rider event and a single-day occurrence.
+      await addColumnIfMissing(db, 'events', 'participantScope', 'TEXT');
+      await addColumnIfMissing(db, 'events', 'startDate', 'TEXT');
+      await addColumnIfMissing(db, 'events', 'endDate', 'TEXT');
+      await addColumnIfMissing(db, 'event_occurrences', 'startDate', 'TEXT');
+      await addColumnIfMissing(db, 'event_occurrences', 'endDate', 'TEXT');
+    },
+  },
 ];
 
 /** Latest schema version this build knows about. */

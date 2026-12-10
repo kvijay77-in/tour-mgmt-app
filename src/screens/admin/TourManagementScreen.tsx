@@ -18,6 +18,7 @@ import { CreateTourRequest } from '../../types/api';
 import { Ride, RideStatus, StageType, Tour } from '../../types/models';
 import { logger } from '../../utils/logger';
 import ConfirmDialog from '../../components/artifacts/ConfirmDialog';
+import IdFormatEditor from '../../components/tour/IdFormatEditor';
 import {
   addPitStop as addRidePitStop,
   createRideDraft,
@@ -420,6 +421,7 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
             <Text style={styles.statusText}>Status: {tour.status}</Text>
             <Text style={styles.statusText}>Provisioned: {tour.provisionedAt ?? 'No'}</Text>
           </View>}
+          {tour && <IdFormatEditor key={tour.tourId} tour={tour} readOnly={readOnly} />}
 
           {!readOnly && <View style={styles.actions}>
             <TouchableOpacity style={[styles.actionButton, (!isDirty || isSaving) && styles.disabledButton]} onPress={() => void handleSave()} disabled={!isDirty || isSaving}>

@@ -20,7 +20,10 @@ import {
   describeUnexpectedNotificationError,
 } from '../../services/api/notificationApi';
 import { listRides } from '../../services/api/rideApi';
-import { EventDefinition, EventOccurrence, OccurrenceStatus, Ride, RideStatus } from '../../types/models';
+import { EventActivity, EventDefinition, EventOccurrence, OccurrenceStatus, Ride, RideStatus } from '../../types/models';
+import { reminderActivities } from '../../utils/applicantActions';
+import { isApplicantEvent } from '../../utils/eventEffects';
+import { formatOccurrenceLabel } from '../../utils/eventWindows';
 import { logger } from '../../utils/logger';
 
 const TAG = 'NotificationRemindersScreen';
@@ -28,6 +31,11 @@ const TAG = 'NotificationRemindersScreen';
 interface NotificationRemindersScreenProps {
   onClose: () => void;
 }
+
+const APPLICANT_REMINDERS = [
+  { ruleId: 'APPLICANT_ACTIVITY_OPEN', label: 'Window open' },
+  { ruleId: 'APPLICANT_ACTIVITY_REMINDER', label: 'Reminder' },
+] as const;
 
 function isActiveRide(ride: Ride): boolean {
   return [RideStatus.ACTIVE, RideStatus.OPEN, RideStatus.STARTED].includes(ride.status);
@@ -41,6 +49,8 @@ export default function NotificationRemindersScreen({ onClose }: NotificationRem
   const [eventRows, setEventRows] = useState<Array<{ event: EventDefinition; occurrence: EventOccurrence }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState<Record<string, boolean>>({});
+  // Shown inline because Alert does nothing on web.
+  const [applicantResults, setApplicantResults] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     if (!tour?.tourId || isOffline) return;
@@ -139,6 +149,48 @@ export default function NotificationRemindersScreen({ onClose }: NotificationRem
     }
   };
 
+  const sendApplicantReminder = async (
+    event: EventDefinition,
+    occurrence: EventOccurrence,
+    activity: EventActivity,
+    ruleId: string,
+  ) => {
+    if (!tour?.tourId) return;
+    const rowKey = `applicant:${occurrence.occurrenceId}:${activity.activityId}`;
+    setIsSending((current) => ({ ...current, [rowKey]: true }));
+    setApplicantResults((current) => ({ ...current, [rowKey]: '' }));
+    let message: string;
+    try {
+      const outcome = await createNotificationReminder({
+        reminderType: 'APPLICANT_ACTIVITY',
+        tourId: tour.tourId,
+        eventId: event.eventId,
+        occurrenceId: occurrence.occurrenceId,
+        activityId: activity.activityId,
+        ruleId,
+      });
+      if (outcome.kind === 'success') {
+        const { targetCount, truncated } = outcome.data;
+        message = targetCount === 0
+          ? 'No applicants to notify.'
+          : `Notified ${targetCount} applicant(s).${truncated ? ' The recipient limit was reached.' : ''}`;
+      } else {
+        message = outcome.kind === 'unavailable' ? 'Reminder API is not deployed yet.' : outcome.error.message;
+      }
+    } catch (error) {
+      message = describeUnexpectedNotificationError(error);
+    }
+    setApplicantResults((current) => ({ ...current, [rowKey]: message }));
+    setIsSending((current) => {
+      const next = { ...current };
+      delete next[rowKey];
+      return next;
+    });
+  };
+
+  const riderEventRows = eventRows.filter(({ event }) => !isApplicantEvent(event));
+  const applicantEventRows = eventRows.filter(({ event }) => isApplicantEvent(event));
+
   useEffect(() => {
     if (!isOffline) void load();
   }, [isOffline, load]);
@@ -183,7 +235,7 @@ export default function NotificationRemindersScreen({ onClose }: NotificationRem
         })}
 
         <Text style={styles.sectionTitle}>Active events</Text>
-        {eventRows.map(({ event, occurrence }) => {
+        {riderEventRows.map(({ event, occurrence }) => {
           const key = `event:${occurrence.occurrenceId}`;
           const busy = Boolean(isSending[key]);
           return (
@@ -200,6 +252,40 @@ export default function NotificationRemindersScreen({ onClose }: NotificationRem
             </View>
           );
         })}
+
+        {applicantEventRows.length > 0 ? <Text style={styles.sectionTitle}>Applicant activity</Text> : null}
+        {applicantEventRows.map(({ event, occurrence }) => (
+          <View key={occurrence.occurrenceId} style={styles.item}>
+            <View style={styles.itemText}>
+              <Text style={styles.itemTitle}>{event.eventName}</Text>
+              <Text style={styles.itemMeta}>{formatOccurrenceLabel(occurrence)} · {occurrence.status}</Text>
+            </View>
+            {reminderActivities(event, occurrence).map((activity) => {
+              const rowKey = `applicant:${occurrence.occurrenceId}:${activity.activityId}`;
+              const busy = Boolean(isSending[rowKey]);
+              return (
+                <View key={activity.activityId} style={styles.activityRow}>
+                  <Text style={styles.activityName}>{activity.name}</Text>
+                  <View style={styles.activityActions}>
+                    {APPLICANT_REMINDERS.map(({ ruleId, label }) => (
+                      <TouchableOpacity
+                        accessibilityLabel={`${label}: ${activity.name}`}
+                        accessibilityRole="button"
+                        disabled={busy || isOffline}
+                        key={ruleId}
+                        onPress={() => void sendApplicantReminder(event, occurrence, activity, ruleId)}
+                        style={[styles.actionButton, (busy || isOffline) && styles.disabled]}
+                      >
+                        <Text style={styles.actionButtonText}>{label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  {applicantResults[rowKey] ? <Text style={styles.itemMeta}>{applicantResults[rowKey]}</Text> : null}
+                </View>
+              );
+            })}
+          </View>
+        ))}
 
         {isLoading ? <ActivityIndicator color={COLORS.primary} style={styles.loader} /> : null}
       </ScrollView>
@@ -238,6 +324,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   itemText: { gap: 2 },
+  activityRow: { borderTopColor: COLORS.border, borderTopWidth: 1, gap: 6, paddingTop: 8 },
+  activityName: { color: COLORS.textPrimary, fontSize: 13, fontWeight: '600' },
+  activityActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   itemTitle: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '700' },
   itemMeta: { color: COLORS.textSecondary, fontSize: 12 },
   actionButton: {

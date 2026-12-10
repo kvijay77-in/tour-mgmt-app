@@ -56,3 +56,4 @@ amplifyconfiguration*
 *.apk
 *.aab
 google-services*.json
+HANDOFF.md
