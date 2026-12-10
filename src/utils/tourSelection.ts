@@ -21,6 +21,16 @@ export function isTourReadOnly(tour: Tour | null | undefined): boolean {
   return Boolean(tour) && tour!.status !== TourStatus.ACTIVE;
 }
 
+/**
+ * Whether event definitions, occurrences and records can be changed: on an
+ * ACTIVE tour, or during applicant registration (provisioned PLANNING tour).
+ */
+export function allowsEventWrites(tour: Tour | null | undefined): boolean {
+  if (!tour) return false;
+  return tour.status === TourStatus.ACTIVE
+    || (tour.status === TourStatus.PLANNING && Boolean(tour.provisionedAt));
+}
+
 export function isSelectableTour(tour: Tour): boolean {
   return SELECTABLE_TOUR_STATUSES.includes(tour.status);
 }

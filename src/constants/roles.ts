@@ -34,6 +34,8 @@ export const ADMINISTRATOR_ROLE: Role = {
     Permission.RIDER_PROFILE_DEFINITION_MANAGE,
     Permission.RIDER_PROFILE_ADMIN_EDIT,
     Permission.NOTIFICATION_MANAGE,
+    Permission.MANAGE_APPLICANTS,
+    Permission.MANAGE_PERSONAL_CODES,
   ],
 };
 
@@ -57,6 +59,7 @@ export const SUPER_USER_ROLE: Role = {
     Permission.EVENT_SCAN,
     Permission.MANAGE_HOTEL_ALLOCATIONS,
     Permission.RIDER_EXIT,
+    Permission.MANAGE_APPLICANTS,
   ],
 };
 

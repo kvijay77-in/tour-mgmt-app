@@ -11,6 +11,8 @@ import {
 } from '../../types/api';
 
 const EXPECTED_STATUSES = new Set([400, 403, 404, 409, 501]);
+/** 404 codes that mean the reminder target is missing, not that notifications are unavailable. */
+const TARGET_MISSING_CODES = new Set(['EVENT_NOT_FOUND', 'OCCURRENCE_NOT_FOUND', 'ACTIVITY_NOT_FOUND']);
 
 export interface NotificationApiError {
   status: number;
@@ -44,7 +46,8 @@ async function run<T>(
     return { kind: 'success', data: await request() };
   } catch (error) {
     if (error instanceof ApiError && isExpected(error)) {
-      if (error.statusCode === 404 || error.statusCode === 501) {
+      const targetMissing = TARGET_MISSING_CODES.has(error.errorCode?.toUpperCase() ?? '');
+      if ((error.statusCode === 404 && !targetMissing) || error.statusCode === 501) {
         return { kind: 'unavailable', status: error.statusCode, message: 'Notifications are not available yet.' };
       }
       return { kind: 'error', error: toApiError(error) };

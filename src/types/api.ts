@@ -5,8 +5,12 @@
  */
 
 import {
+  ActivityInputs,
   ActivityOutcome,
   ActivityOverride,
+  AdminRiderProfileSummary,
+  Applicant,
+  ApplicantStatus,
   BaggageDisposition,
   CheckInStatus,
   CheckInMethod,
@@ -18,6 +22,7 @@ import {
   EventRegistration,
   EventRecordMethod,
   EventType,
+  ParticipantScope,
   RideStatus,
   RiderBaggageStatus,
   RoomAllocation,
@@ -292,6 +297,9 @@ export interface CreateEventRequest {
   defaultAllowedTypeCodes: string[];
   registrationEnabled?: boolean;
   selfServiceAllowed?: boolean;
+  participantScope?: ParticipantScope;
+  startDate: string;
+  endDate: string;
   notificationConfig?: {
     completionNotifyEnabled?: boolean;
     completionRuleId?: string;
@@ -306,7 +314,8 @@ export type UpdateEventRequest = Partial<Omit<CreateEventRequest, 'eventId'>>;
 
 /** POST /v1/tours/{tourId}/events/{eventId}/occurrences */
 export interface CreateOccurrenceRequest {
-  date: string;
+  startDate: string;
+  endDate: string;
   seq: number;
   selfServiceAllowed?: boolean | null;
   linkedOccurrenceRef?: string;
@@ -316,6 +325,7 @@ export interface CreateOccurrenceRequest {
 export interface UpdateOccurrenceRequest {
   selfServiceAllowed?: boolean | null;
   linkedOccurrenceRef?: string | null;
+  endDate?: string;
 }
 
 export interface CancelOccurrenceRequest {
@@ -330,6 +340,9 @@ export interface UpsertActivityOverrideRequest {
   skipped?: boolean | null;
   allowedTypeCodes?: string[] | null;
   note?: string | null;
+  opensOn?: string | null;
+  closesOn?: string | null;
+  disabledInputOptions?: Record<string, string[]> | null;
 }
 
 export interface ActivityOverridesResponse {
@@ -341,7 +354,7 @@ export interface OccurrenceCompleteResponse extends EventOccurrence {
   outstandingMandatoryCount: number;
 }
 
-/** POST .../records */
+/** POST .../records — tour-rider scan */
 export interface CreateActivityRecordRequest {
   activityId: string;
   riderId: string;
@@ -353,6 +366,26 @@ export interface CreateActivityRecordRequest {
   variantSelected?: string;
 }
 
+/** POST .../records on an APPLICANT event (staff, no ID type) */
+export interface CreateApplicantRecordRequest {
+  activityId: string;
+  /** Pre-registration ID */
+  participantId: string;
+  method: 'MANUAL';
+  timestamp: string;
+  /** Decision option value, SET_STATUS only */
+  decision?: string;
+  /** ALLOCATE_RIDER_ID only; omitted to take the next ID of the tour */
+  manualRiderId?: string;
+  inputs?: ActivityInputs;
+  note?: string;
+}
+
+export interface ApplicantRecordResponse extends EventActivityRecord {
+  participantId: string;
+  participant?: Applicant;
+}
+
 export interface CancelActivityRecordRequest {
   cancelReason?: string;
 }
@@ -360,7 +393,12 @@ export interface CancelActivityRecordRequest {
 export type DashboardActivityStatus = 'PENDING' | ActivityOutcome;
 
 export interface EventDashboardRider {
+  /** Rider ID, or the pre-registration ID on APPLICANT events */
   riderId: string;
+  participantId?: string;
+  /** APPLICANT events only */
+  allocatedRiderId?: string | null;
+  statusLabel?: string;
   profileId?: string;
   /** TourRiderStatus, e.g. REGISTERED / EXITED */
   status?: string;
@@ -383,6 +421,9 @@ export interface EventDashboardActivitySummary {
 
 export interface EventDashboardSummary {
   totalRiders: number;
+  participantScope?: ParticipantScope;
+  /** APPLICANT events only */
+  statusCounts?: Partial<Record<ApplicantStatus, number>>;
   registrationEnabled?: boolean;
   registeredCount?: number;
   completedCount: number;
@@ -613,7 +654,10 @@ export interface NotificationRule {
 
 export type UpsertNotificationRuleRequest = Omit<NotificationRule, 'updatedAt' | 'updatedBy'>;
 
-export type NotificationReminderType = 'RIDE_CHECKIN_NOT_STARTED' | 'EVENT_CHECKIN_NOT_STARTED';
+export type NotificationReminderType =
+  | 'RIDE_CHECKIN_NOT_STARTED'
+  | 'EVENT_CHECKIN_NOT_STARTED'
+  | 'APPLICANT_ACTIVITY';
 
 export interface CreateNotificationReminderRequest {
   reminderType: NotificationReminderType;
@@ -621,11 +665,51 @@ export interface CreateNotificationReminderRequest {
   rideId?: string;
   eventId?: string;
   occurrenceId?: string;
+  /** APPLICANT_ACTIVITY only */
+  activityId?: string;
   ruleId?: string;
 }
 
 export interface CreateNotificationReminderResponse {
-  notificationId: string;
+  /** null when there was nobody to notify */
+  notificationId: string | null;
   targetCount: number;
   riderIds?: string[];
+  truncated?: boolean;
+}
+
+// ============================================================================
+// APPLICANTS, PERSONAL CODES
+// ============================================================================
+
+export interface ListApplicantsQuery {
+  status?: ApplicantStatus;
+  /** Name, P-ID or Rider ID (max 100 characters) */
+  search?: string;
+  limit?: number;
+  nextToken?: string;
+}
+
+export interface ListApplicantsResponse {
+  tourId: string;
+  items: Applicant[];
+  count: number;
+  total: number;
+  /** Over all applicants of the tour, ignoring the filters */
+  statusCounts: Partial<Record<ApplicantStatus, number>>;
+  nextToken?: string | null;
+}
+
+export interface SearchRiderProfilesQuery {
+  search?: string;
+  missingPersonalCode?: boolean;
+  tourId?: string;
+  limit?: number;
+  nextToken?: string;
+}
+
+export interface SearchRiderProfilesResponse {
+  items: AdminRiderProfileSummary[];
+  count: number;
+  nextToken?: string | null;
 }

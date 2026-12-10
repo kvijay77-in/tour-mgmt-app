@@ -1,6 +1,6 @@
 /**
  * Events API — event definitions, occurrences, activity overrides and
- * occurrence progress. Expected 400/403/404/409 responses are returned as
+ * occurrence progress. Expected 400/403/404/409/422 responses are returned as
  * outcomes (FE design §9.1); network, 5xx and malformed responses throw.
  * See temp/api-guide.md § Events and docs/Event-Engine-Design.md.
  */
@@ -9,9 +9,11 @@ import { apiClient, ApiError, isNetworkError } from './apiClient';
 import { ApiResponse } from '../../types/api';
 import type {
   ActivityOverridesResponse,
+  ApplicantRecordResponse,
   CancelActivityRecordRequest,
   CancelOccurrenceRequest,
   CreateActivityRecordRequest,
+  CreateApplicantRecordRequest,
   CreateEventRequest,
   CreateOccurrenceRequest,
   EventBootstrapResponse,
@@ -40,7 +42,7 @@ import {
   getEventErrorMessage,
 } from '../../constants/eventMessages';
 
-const EXPECTED_STATUSES = new Set([400, 403, 404, 409]);
+const EXPECTED_STATUSES = new Set([400, 403, 404, 409, 422]);
 
 export interface EventApiError {
   status: number;
@@ -56,6 +58,8 @@ export type EventApiOutcome<T> =
 export interface ListOccurrencesQuery {
   date?: string;
   status?: OccurrenceStatus;
+  /** Occurrences whose start–end window contains this date */
+  activeOn?: string;
 }
 
 type RequestOptions = { isExpectedError: (error: ApiError) => boolean };
@@ -76,7 +80,7 @@ function toEventApiError(error: ApiError): EventApiError {
   return { status: error.statusCode, code, message, kind };
 }
 
-/** Shared with hotelsApi.ts: expected 400/403/404/409 become outcomes, everything else throws. */
+/** Shared with the other adapters: expected 400/403/404/409/422 become outcomes, everything else throws. */
 export async function run<T, R = T>(
   send: (options: RequestOptions) => Promise<ApiResponse<T>>,
   map: (data: T) => R = (data) => data as unknown as R,
@@ -194,6 +198,7 @@ export function listOccurrences(
   const params: Record<string, string> = {};
   if (query.date) params.date = query.date;
   if (query.status) params.status = query.status;
+  if (query.activeOn) params.activeOn = query.activeOn;
   return run<unknown, EventOccurrence[]>(
     (options) => apiClient.get(occurrencesPath(tourId, eventId), { ...options, params }),
     extractItems,
@@ -399,6 +404,18 @@ export function createActivityRecord(
       ...options,
       ...sendOptions,
     }),
+  );
+}
+
+/** Staff record on an APPLICANT event; the response carries the updated participant. */
+export function createApplicantRecord(
+  tourId: string,
+  eventId: string,
+  occurrenceId: string,
+  body: CreateApplicantRecordRequest,
+): Promise<EventApiOutcome<ApplicantRecordResponse>> {
+  return run<ApplicantRecordResponse>((options) =>
+    apiClient.post(`${occurrencePath(tourId, eventId, occurrenceId)}/records`, body, options),
   );
 }
 

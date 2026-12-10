@@ -15,6 +15,7 @@ import {
 } from '../types/models';
 import type { DashboardActivityStatus } from '../types/api';
 import { toLocalDateString } from './dates';
+import { isStaffOnlyEffect } from './eventEffects';
 
 const ACTIVITY_ID_PREFIX = 'ACT-';
 const ACTIVITY_ID_DIGITS = 3;
@@ -60,41 +61,27 @@ export function getEffectiveAllowedTypeCodes(
   return base.filter((code) => narrowed.has(code.toUpperCase()));
 }
 
-export type SelfServiceAllowedSource = 'override' | 'occurrence' | 'activity' | 'event' | 'default';
-
-export interface EffectiveSelfServiceAllowed {
-  allowed: boolean;
-  source: SelfServiceAllowedSource;
-}
-
-export function getEffectiveSelfServiceAllowedWithSource(
-  event: Pick<EventDefinition, 'selfServiceAllowed'>,
-  activity: Pick<EventActivity, 'selfServiceAllowed'>,
-  occurrence?: Pick<EventOccurrence, 'selfServiceAllowed'> | null,
-  override?: Pick<ActivityOverride, 'selfServiceAllowed'> | null,
-): EffectiveSelfServiceAllowed {
-  if (typeof override?.selfServiceAllowed === 'boolean') {
-    return { allowed: override.selfServiceAllowed, source: 'override' };
-  }
-  if (typeof occurrence?.selfServiceAllowed === 'boolean') {
-    return { allowed: occurrence.selfServiceAllowed, source: 'occurrence' };
-  }
-  if (typeof activity.selfServiceAllowed === 'boolean') {
-    return { allowed: activity.selfServiceAllowed, source: 'activity' };
-  }
-  if (typeof event.selfServiceAllowed === 'boolean') {
-    return { allowed: event.selfServiceAllowed, source: 'event' };
-  }
-  return { allowed: false, source: 'default' };
-}
-
+/**
+ * Whether riders may self-serve an activity (display only; the server decides).
+ * Gate model: an explicit false at event, activity, occurrence or override
+ * level denies, as does a staff-only effect. Otherwise the activity value, or
+ * else the event value, must be true — occurrences and overrides can only
+ * switch self-service off.
+ */
 export function getEffectiveSelfServiceAllowed(
   event: Pick<EventDefinition, 'selfServiceAllowed'>,
-  activity: Pick<EventActivity, 'selfServiceAllowed'>,
+  activity: Pick<EventActivity, 'selfServiceAllowed' | 'effect'>,
   occurrence?: Pick<EventOccurrence, 'selfServiceAllowed'> | null,
   override?: Pick<ActivityOverride, 'selfServiceAllowed'> | null,
 ): boolean {
-  return getEffectiveSelfServiceAllowedWithSource(event, activity, occurrence, override).allowed;
+  const levels = [
+    event.selfServiceAllowed,
+    activity.selfServiceAllowed,
+    occurrence?.selfServiceAllowed,
+    override?.selfServiceAllowed,
+  ];
+  if (levels.includes(false) || isStaffOnlyEffect(activity.effect)) return false;
+  return (activity.selfServiceAllowed ?? event.selfServiceAllowed) === true;
 }
 
 export function nextActivityId(activities: ReadonlyArray<Pick<EventActivity, 'activityId'>>): string {

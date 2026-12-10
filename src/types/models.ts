@@ -138,6 +138,21 @@ export interface Tour {
   /** Timestamp when tour tables were provisioned */
   provisionedAt?: string;
 
+  /** Whether riders can currently apply for this tour (derived by the backend) */
+  registrationOpen?: boolean;
+
+  /** Per-tour override of the ID_SEQUENCE formats */
+  idSequenceConfig?: IdSequenceConfig | null;
+
+  /** True once the tour has issued its first ID; the formats can no longer change */
+  idSequenceLocked?: boolean;
+
+  /** Number of pre-registration IDs issued */
+  preRegistrationSeq?: number;
+
+  /** Number of rider IDs issued */
+  riderSeq?: number;
+
   /** Timestamp when tour was archived */
   archivedAt?: string;
 
@@ -518,6 +533,50 @@ export type BaggageDisposition = BaggageStatus.RETAINED | BaggageStatus.WITH_RID
 
 export type DietaryPreference = 'VEG' | 'NON_VEG';
 
+/** Who an event's activities are recorded for. Absent means TOUR_RIDER. */
+export type ParticipantScope = 'TOUR_RIDER' | 'APPLICANT';
+
+/** What recording an activity does to the participant. Absent means NONE. */
+export type ActivityEffect =
+  | 'NONE'
+  | 'CREATE_PARTICIPANT'
+  | 'SET_STATUS'
+  | 'WITHDRAW_PARTICIPANT'
+  | 'ALLOCATE_RIDER_ID'
+  | 'CAPTURE_INPUT';
+
+export type InputFieldType = 'TEXT' | 'SELECT' | 'MULTI_SELECT' | 'BOOLEAN' | 'PARTICIPANT_REF';
+
+export interface InputOption {
+  value: string;
+  label: string;
+}
+
+/** A value the participant (or staff) provides when the activity is recorded. */
+export interface InputField {
+  key: string;
+  label: string;
+  type: InputFieldType;
+  required: boolean;
+  /** SELECT and MULTI_SELECT only */
+  options?: InputOption[];
+  /** PARTICIPANT_REF only: statuses the referenced applicant may have */
+  refAllowedStatuses?: ApplicantStatus[];
+  /** TEXT only */
+  maxLength?: number;
+}
+
+/** One choice of a SET_STATUS activity. */
+export interface DecisionOption {
+  value: string;
+  label: string;
+  targetStatus: ApplicantStatus;
+}
+
+export type InputValue = string | boolean | string[];
+
+export type ActivityInputs = Record<string, InputValue>;
+
 export interface EventActivity {
   /** ACT-### identifier, unique within its event only */
   activityId: string;
@@ -532,8 +591,18 @@ export interface EventActivity {
   restrictToAssignedUsers: boolean;
   variantOptions: string[];
   notes: string;
-  /** Overrides the event-level rider self-service setting */
+  /** Rider self-service at activity level; false at any level wins */
   selfServiceAllowed?: boolean;
+  effect?: ActivityEffect;
+  /** SET_STATUS only */
+  decisionOptions?: DecisionOption[];
+  /** APPLICANT events: statuses that may record the activity (default: all open ones) */
+  eligibleStatuses?: ApplicantStatus[] | null;
+  inputFields?: InputField[] | null;
+  /** YYYY-MM-DD, inside the event dates */
+  opensOn?: string | null;
+  closesOn?: string | null;
+  notifyOnRecordRuleId?: string | null;
 }
 
 export interface EventDefinition {
@@ -548,6 +617,10 @@ export interface EventDefinition {
   registrationEnabled?: boolean;
   /** Default permission for riders to self-serve event activities */
   selfServiceAllowed?: boolean;
+  participantScope?: ParticipantScope;
+  /** YYYY-MM-DD; absent on events created before dates were required */
+  startDate?: string | null;
+  endDate?: string | null;
   notificationConfig?: {
     completionNotifyEnabled?: boolean;
     completionRuleId?: string;
@@ -569,6 +642,11 @@ export interface ActivityOverride {
   /** Narrows the activity's effective allowed type codes for this occurrence only */
   allowedTypeCodes?: string[] | null;
   note?: string | null;
+  /** Replaces the activity's window for this occurrence only */
+  opensOn?: string | null;
+  closesOn?: string | null;
+  /** Input option values switched off for this occurrence, keyed by field key */
+  disabledInputOptions?: Record<string, string[]> | null;
   updatedAt?: string;
   updatedBy?: string;
 }
@@ -580,6 +658,9 @@ export interface EventOccurrence {
   /** EVT-...#YYYY-MM-DD#seq — contains '#', always URL-encode in paths */
   occurrenceId: string;
   date: string;
+  /** First and last day; both equal `date` for single-day occurrences */
+  startDate?: string;
+  endDate?: string;
   seq: number;
   status: OccurrenceStatus;
   activityOverrides: ActivityOverride[];
@@ -628,6 +709,108 @@ export interface EventActivityRecord {
   cancelledAt?: string | null;
   cancelledBy?: string | null;
   cancelReason?: string | null;
+  /** Set by the backend; for APPLICANT records riderId holds the pre-registration ID */
+  participantId?: string;
+  participantType?: ParticipantScope;
+  decision?: string | null;
+  inputs?: ActivityInputs | null;
+  statusBefore?: ApplicantStatus | null;
+  statusAfter?: ApplicantStatus | null;
+  allocatedRiderId?: string | null;
+}
+
+// ============================================================================
+// APPLICANTS AND ID FORMATS
+// ============================================================================
+
+export enum ApplicantStatus {
+  PRE_REGISTERED = 'PRE_REGISTERED',
+  CONFIRMED = 'CONFIRMED',
+  WAIT_LISTED = 'WAIT_LISTED',
+  NOT_ACCEPTED = 'NOT_ACCEPTED',
+  TOUR_FEE_PAID = 'TOUR_FEE_PAID',
+  REGISTERED = 'REGISTERED',
+  WITHDRAWN = 'WITHDRAWN',
+}
+
+export interface ApplicantStatusHistoryEntry {
+  status: ApplicantStatus;
+  at: string;
+  by: string;
+  source: 'RIDER' | 'STAFF';
+  eventId?: string | null;
+  activityId?: string | null;
+  recordId?: string | null;
+  decision?: string | null;
+  note?: string | null;
+}
+
+/** A value naming another applicant (e.g. preferred roommate). */
+export interface ApplicantParticipantRef {
+  eventId: string;
+  activityId: string;
+  fieldKey: string;
+  /** Pre-registration ID of the referenced applicant */
+  value: string;
+  /** True when that applicant named this one back */
+  mutual: boolean;
+}
+
+export interface ApplicantActivityInputs {
+  inputs: ActivityInputs;
+  recordId?: string;
+  recordedAt?: string;
+}
+
+export interface Applicant {
+  /** e.g. P12 */
+  preRegistrationId: string;
+  profileId: string;
+  status: ApplicantStatus;
+  prevStatus?: ApplicantStatus | null;
+  statusLabel?: string;
+  appliedAt: string;
+  statusUpdatedAt?: string;
+  statusUpdatedBy?: string;
+  name?: string | null;
+  email?: string | null;
+  personalCode?: string | null;
+  missingPersonalCode?: boolean;
+  riderId?: string | null;
+  riderIdAllocatedAt?: string | null;
+  riderIdAllocatedBy?: string | null;
+  /** Latest inputs per activityId */
+  activityInputs?: Record<string, ApplicantActivityInputs>;
+  participantRefs?: ApplicantParticipantRef[];
+  /** Only on the single-applicant response */
+  statusHistory?: ApplicantStatusHistoryEntry[];
+  confirmedAt?: string | null;
+  tourFeePaidAt?: string | null;
+  registeredAt?: string | null;
+  withdrawnAt?: string | null;
+}
+
+export type IdSequenceKind = 'PRE_REGISTRATION' | 'RIDER';
+
+export interface IdFormat {
+  /** 1–4 letters A–Z */
+  prefix: string;
+  startAt: number;
+  maxValue: number;
+  /** Zero-padded width of the number; 0 = no padding */
+  padLength: number;
+}
+
+export type IdSequenceConfig = Partial<Record<IdSequenceKind, IdFormat>>;
+
+/** Rider profile row of the admin personal-code list. */
+export interface AdminRiderProfileSummary {
+  profileId: string;
+  name?: string | null;
+  email?: string | null;
+  personalCode?: string | null;
+  updatedAt?: string | null;
+  missingPersonalCode: boolean;
 }
 
 export interface Hotel {
@@ -725,6 +908,10 @@ export enum Permission {
   RIDER_PROFILE_DEFINITION_MANAGE = 'RIDER_PROFILE_DEFINITION_MANAGE',
   RIDER_PROFILE_ADMIN_EDIT = 'RIDER_PROFILE_ADMIN_EDIT',
   NOTIFICATION_MANAGE = 'NOTIFICATION_MANAGE',
+  /** Backend APPLICANT_MANAGE */
+  MANAGE_APPLICANTS = 'MANAGE_APPLICANTS',
+  /** Backend PERSONAL_CODE_MANAGE */
+  MANAGE_PERSONAL_CODES = 'MANAGE_PERSONAL_CODES',
 }
 
 /**

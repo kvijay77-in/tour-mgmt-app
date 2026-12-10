@@ -1,6 +1,8 @@
 /**
  * Read-only tour guard — no writes while the tour context is not ACTIVE
- * (a tour manager viewing a PLANNING or COMPLETED tour).
+ * (a tour manager viewing a PLANNING or COMPLETED tour). Applicant
+ * registration runs on a provisioned PLANNING tour, so event writes (and
+ * applicant activity reminders) are allowed there.
  *
  * TourContext sets the read-only tour; apiClient refuses matching writes
  * before they leave the device, and local capture (check-ins, event scans)
@@ -17,13 +19,16 @@ export const TOUR_READ_ONLY_ERROR_CODE = 'TOUR_READ_ONLY';
 interface ReadOnlyTour {
   tourId: string;
   status: string;
+  provisionedAt?: string;
 }
 
 let readOnlyTour: ReadOnlyTour | null = null;
 
 /** Set by TourContext: the selected tour when it is read-only, otherwise null. */
 export function setReadOnlyTour(tour: ReadOnlyTour | null): void {
-  readOnlyTour = tour ? { tourId: tour.tourId, status: tour.status } : null;
+  readOnlyTour = tour
+    ? { tourId: tour.tourId, status: tour.status, provisionedAt: tour.provisionedAt }
+    : null;
 }
 
 export function getReadOnlyTourId(): string | null {
@@ -46,6 +51,10 @@ const ADMIN_SUFFIXES = ['/provision', '/archive'];
 /** Paths outside /v1/tours/{tourId} whose body names the tour. */
 const TOUR_BODY_PATHS = ['/v1/notifications', '/v1/notifications/reminders'];
 
+function allowsRegistrationWrites(tour: ReadOnlyTour): boolean {
+  return tour.status === 'PLANNING' && Boolean(tour.provisionedAt);
+}
+
 function stripQuery(path: string): string {
   const index = path.indexOf('?');
   return index === -1 ? path : path.slice(0, index);
@@ -62,13 +71,16 @@ export function blockedWriteMessage(method: string, path: string, body?: unknown
   for (const prefix of prefixes) {
     if (cleanPath === prefix || cleanPath.startsWith(`${prefix}/`)) {
       const rest = cleanPath.slice(prefix.length);
+      const eventPath = rest === '/events' || rest.startsWith('/events/');
+      if (eventPath && allowsRegistrationWrites(readOnlyTour)) return null;
       return ADMIN_SUFFIXES.includes(rest) ? null : message(readOnlyTour);
     }
   }
 
   if (TOUR_BODY_PATHS.includes(cleanPath) && body && typeof body === 'object') {
-    const bodyTourId = (body as Record<string, unknown>).tourId;
-    if (bodyTourId === readOnlyTour.tourId) return message(readOnlyTour);
+    const { tourId, reminderType } = body as Record<string, unknown>;
+    if (reminderType === 'APPLICANT_ACTIVITY' && allowsRegistrationWrites(readOnlyTour)) return null;
+    if (tourId === readOnlyTour.tourId) return message(readOnlyTour);
   }
   return null;
 }

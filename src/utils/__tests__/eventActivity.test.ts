@@ -2,7 +2,6 @@ import { describe, expect, it } from '@jest/globals';
 import {
   getEffectiveActivityEnabled,
   getEffectiveSelfServiceAllowed,
-  getEffectiveSelfServiceAllowedWithSource,
 } from '../eventActivity';
 
 describe('eventActivity', () => {
@@ -14,37 +13,43 @@ describe('eventActivity', () => {
     expect(getEffectiveActivityEnabled({ enabled: false }, { activityId: 'ACT-001', enabled: true })).toBe(true);
   });
 
-  it('resolves self-service from override through event and defaults false', () => {
-    const values = [undefined, false, true] as const;
-    const nullableValues = [undefined, null, false, true] as const;
+  describe('self-service gate model', () => {
+    const allowed = (
+      event?: boolean,
+      activity?: boolean,
+      occurrence?: boolean | null,
+      override?: boolean | null,
+    ) => getEffectiveSelfServiceAllowed(
+      { selfServiceAllowed: event },
+      { selfServiceAllowed: activity },
+      { selfServiceAllowed: occurrence },
+      { selfServiceAllowed: override },
+    );
 
-    for (const eventValue of values) {
-      for (const activityValue of values) {
-        for (const occurrenceValue of nullableValues) {
-          for (const overrideValue of nullableValues) {
-            const event = { selfServiceAllowed: eventValue };
-            const activity = { selfServiceAllowed: activityValue };
-            const occurrence = { selfServiceAllowed: occurrenceValue };
-            const override = { activityId: 'ACT-001', selfServiceAllowed: overrideValue };
-            const expectedValue = overrideValue ?? occurrenceValue ?? activityValue ?? eventValue ?? false;
-            const expectedSource = overrideValue !== undefined && overrideValue !== null
-              ? 'override'
-              : occurrenceValue !== undefined && occurrenceValue !== null
-                ? 'occurrence'
-                : activityValue !== undefined
-                  ? 'activity'
-                  : eventValue !== undefined
-                    ? 'event'
-                    : 'default';
+    it('needs the activity value, else the event value, to be true', () => {
+      expect(allowed(true)).toBe(true);
+      expect(allowed(undefined, true)).toBe(true);
+      expect(allowed()).toBe(false);
+    });
 
-            expect(getEffectiveSelfServiceAllowed(event, activity, occurrence, override)).toBe(expectedValue);
-            expect(getEffectiveSelfServiceAllowedWithSource(event, activity, occurrence, override)).toEqual({
-              allowed: expectedValue,
-              source: expectedSource,
-            });
-          }
-        }
-      }
-    }
+    it('lets an explicit false at any level win', () => {
+      expect(allowed(false, true)).toBe(false);
+      expect(allowed(true, false)).toBe(false);
+      expect(allowed(true, true, false)).toBe(false);
+      expect(allowed(true, true, null, false)).toBe(false);
+      expect(allowed(true, true, true, false)).toBe(false);
+    });
+
+    it('does not let an occurrence or override switch self-service on', () => {
+      expect(allowed(undefined, undefined, true)).toBe(false);
+      expect(allowed(undefined, undefined, null, true)).toBe(false);
+    });
+
+    it.each(['SET_STATUS', 'ALLOCATE_RIDER_ID'] as const)('denies the staff-only effect %s', (effect) => {
+      expect(getEffectiveSelfServiceAllowed(
+        { selfServiceAllowed: true },
+        { selfServiceAllowed: true, effect },
+      )).toBe(false);
+    });
   });
 });
