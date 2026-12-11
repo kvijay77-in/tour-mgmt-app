@@ -72,4 +72,4 @@ What can be changed depends on the chosen tour:
 
 [Applicant decisions](applicants-registration.md) and applicant activity reminders need an Open tour. Tour administration (define/update, provision) stays available in Tour Management.
 
-The app shows these as disabled unless the tour is Active: **Ride Day**, **Ride status management** and **Rider exit** (Home and side menu), and **Upload allocations** and manual room allocation in Hotels & Baggage. Ride Day stays enabled on a Completed tour to view its history. The **Night** field on the rooms list is disabled on Planning and Open tours only. They follow every tour switch and status change.
+The app shows these as disabled unless the tour is Active: **Ride Day**, **Ride status** and **Rider exit** (Home and side menu), and **Upload allocations** and manual room allocation in **Hotels**. **Hotel definitions** (Tour setup) stays available so hotels can be planned before the tour is Active. Ride Day stays enabled on a Completed tour to view its history. The **Night** field on the rooms list is disabled on Planning and Open tours only. They follow every tour switch and status change.

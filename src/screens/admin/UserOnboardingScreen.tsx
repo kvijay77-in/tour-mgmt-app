@@ -16,7 +16,7 @@ import {
   listAvailableRoleGroups,
 } from '../../services/auth/cognitoUserManagementService';
 import { logger } from '../../utils/logger';
-import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const TAG = 'UserOnboardingScreen';
 const DEFAULT_COUNTRY_CODE = '+91';
@@ -51,7 +51,6 @@ function isValidPhone(value: string): boolean {
 }
 
 export default function UserOnboardingScreen({ onClose, onAssignToTour }: UserOnboardingScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState(DEFAULT_COUNTRY_CODE);
   const [name, setName] = useState('');
@@ -141,15 +140,8 @@ export default function UserOnboardingScreen({ onClose, onAssignToTour }: UserOn
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: headerTop }]}>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.title}>New User Onboarding</Text>
-          <Text style={styles.subtitle}>Create a Cognito user and assign one or more role groups.</Text>
-        </View>
-        <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-          <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Onboard user" onBack={onClose} backIcon="home" />
+      <Text style={styles.intro}>Create a Cognito user and assign one or more role groups.</Text>
 
       <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
         <View style={styles.formGroup}>
@@ -286,32 +278,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-  header: {
+  intro: {
     paddingHorizontal: 16,
-    paddingBottom: HEADER_PADDING_BOTTOM,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  headerTitleWrap: {
-    flex: 1,
-  },
-  title: {
-    fontSize: HEADER_TITLE_SIZE,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  subtitle: {
-    marginTop: 2,
+    paddingTop: 12,
     fontSize: 12,
     color: COLORS.textSecondary,
-  },
-  closeButton: {
-    padding: 4,
   },
   body: {
     flex: 1,

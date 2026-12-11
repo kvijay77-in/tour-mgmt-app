@@ -37,7 +37,7 @@ import { AppConfigItem, ArtifactCategory, ArtifactTypeConfig } from '../../types
 import { ArtifactManifestItem } from '../../types/api';
 import { Ride, Tour, TourStatus } from '../../types/models';
 import { logger } from '../../utils/logger';
-import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const TAG = 'ArtifactsScreen';
 
@@ -117,7 +117,6 @@ function Selector<T>({ label, value, getLabel, items, onChange, disabled = false
 }
 
 export default function ArtifactsScreen({ onClose }: ArtifactsScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const { width } = useWindowDimensions();
   const isDesktop = width >= DESKTOP_MIN_WIDTH;
   const [tours, setTours] = useState<Tour[]>([]);
@@ -281,12 +280,7 @@ export default function ArtifactsScreen({ onClose }: ArtifactsScreenProps) {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: headerTop }]}>
-        <Text style={styles.title}>Artifacts</Text>
-        <TouchableOpacity accessibilityLabel="Close artifacts" accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
-          <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Artifacts" onBack={onClose} backIcon="home" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.filters}>
           <Selector label="Tour" value={selectedTour} items={tours} getLabel={(tour) => `${tour.name} (${tour.tourId})${tour.status === TourStatus.CANCELLED ? ' · cancelled' : ''}`} onChange={handleTourChange} />
@@ -320,9 +314,6 @@ export default function ArtifactsScreen({ onClose }: ArtifactsScreenProps) {
 
 const styles = StyleSheet.create({
   container: { backgroundColor: COLORS.background, flex: 1 },
-  header: { alignItems: 'center', backgroundColor: COLORS.surface, borderBottomColor: COLORS.border, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: HEADER_PADDING_BOTTOM },
-  title: { color: COLORS.textPrimary, fontSize: HEADER_TITLE_SIZE, fontWeight: '700' },
-  closeButton: { padding: 4 },
   content: { maxWidth: 1280, padding: 16, width: '100%' },
   filters: { alignItems: 'flex-end', flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 16 },
   selectorWrap: { minWidth: 220 },

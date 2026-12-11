@@ -33,7 +33,7 @@ import { AdminRiderProfileSummary, Permission } from '../../types/models';
 import { logger } from '../../utils/logger';
 import { hasPermission } from '../../utils/permissions';
 import { normalizePersonalCode, personalCodeHint, validatePersonalCode } from '../../utils/personalCode';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import StatusBanner from '../../components/events/StatusBanner';
 
 const TAG = 'PersonalCodesScreen';
@@ -203,7 +203,7 @@ export default function PersonalCodesScreen({ tourOnly: initialTourOnly = false,
   if (!allowed) {
     return (
       <View style={styles.container}>
-        <EventScreenHeader title="Personal codes" onBack={onBack} />
+        <ScreenHeader title="Personal codes" onBack={onBack} />
         <StatusBanner kind="error" message="Only administrators can manage personal codes." />
       </View>
     );
@@ -292,7 +292,7 @@ export default function PersonalCodesScreen({ tourOnly: initialTourOnly = false,
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader title="Personal codes" onBack={onBack} />
+      <ScreenHeader title="Personal codes" onBack={onBack} />
       <FlatList
         contentContainerStyle={styles.content}
         data={items}

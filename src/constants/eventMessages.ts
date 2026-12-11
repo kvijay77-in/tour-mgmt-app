@@ -213,6 +213,7 @@ export const HOTEL_MESSAGES = {
   RIDER_NOT_IN_TOUR: 'Rider {riderId} is not registered in this tour.',
   OFFLINE: 'Hotel management requires a connection. Actions are disabled while offline.',
   NO_HOTELS: 'No hotels yet. Add the first hotel for this tour.',
+  NO_HOTELS_FOR_ALLOCATION: 'No hotels are defined for this tour yet. Add them in Hotel definitions under Tour setup on Home.',
   NO_STAYS: 'No rooms are allocated at this hotel on this date.',
   SAVED: 'Allocation saved for {rider} on {stayDate}.',
 } as const;

@@ -44,6 +44,17 @@ import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '.
 
 const TAG = 'HomeScreen';
 
+/** Compact launcher grid: 3 tiles a row on phones, 4 on wide phones/tablets. */
+const CONTENT_PADDING = 16;
+const TILE_GAP = 8;
+const WIDE_PHONE_MIN_WIDTH = 560;
+const DESKTOP_TILE_WIDTH = 150;
+
+function getMobileTileWidth(screenWidth: number): number {
+  const columns = screenWidth >= WIDE_PHONE_MIN_WIDTH ? 4 : 3;
+  return Math.floor((screenWidth - CONTENT_PADDING * 2 - TILE_GAP * (columns - 1)) / columns);
+}
+
 interface EntryGroup {
   key: string;
   label?: string;
@@ -79,6 +90,7 @@ export default function HomeScreen() {
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
 
   const isDesktop = width >= DESKTOP_MIN_WIDTH;
+  const tileWidth = isDesktop ? DESKTOP_TILE_WIDTH : getMobileTileWidth(width);
   const singleEntry = entries.length === 1 ? entries[0] : null;
 
   useEffect(() => {
@@ -172,19 +184,15 @@ export default function HomeScreen() {
                   {group.entries.map((entry) => (
                     <TouchableOpacity
                       key={entry.id}
-                      style={[
-                        styles.tile,
-                        isDesktop ? styles.tileDesktop : styles.tileMobile,
-                        entry.disabled && styles.tileDisabled,
-                      ]}
+                      style={[styles.tile, { width: tileWidth }, entry.disabled && styles.tileDisabled]}
                       onPress={() => openEntry(entry)}
                       disabled={entry.disabled}
                       accessibilityRole="button"
                       accessibilityLabel={entry.title}
                       accessibilityState={{ disabled: entry.disabled }}
                     >
-                      <MaterialIcons name={entry.icon} size={28} color={COLORS.primary} />
-                      <Text style={styles.tileText}>{entry.title}</Text>
+                      <MaterialIcons name={entry.icon} size={24} color={COLORS.primary} />
+                      <Text style={styles.tileText} numberOfLines={2}>{entry.title}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -331,7 +339,8 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   content: {
-    padding: 16,
+    paddingHorizontal: CONTENT_PADDING,
+    paddingTop: 12,
   },
   emptyText: {
     fontSize: 14,
@@ -340,14 +349,14 @@ const styles = StyleSheet.create({
     marginTop: 24,
   },
   section: {
-    marginBottom: 20,
+    marginBottom: 12,
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
     textTransform: 'uppercase',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   groupLabel: {
     fontSize: 13,
@@ -359,28 +368,22 @@ const styles = StyleSheet.create({
   tileGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 12,
+    gap: TILE_GAP,
   },
   tile: {
-    minHeight: 96,
-    borderRadius: 12,
+    minHeight: 68,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: 12,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 4,
   },
   tileDisabled: {
     opacity: 0.45,
-  },
-  tileMobile: {
-    width: '47%',
-  },
-  tileDesktop: {
-    width: 180,
   },
   badgeDot: {
     position: 'absolute',
@@ -397,7 +400,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.danger,
   },
   tileText: {
-    fontSize: 14,
+    fontSize: 12,
+    lineHeight: 15,
     fontWeight: '600',
     color: COLORS.textPrimary,
     textAlign: 'center',

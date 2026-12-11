@@ -23,7 +23,7 @@ import { isApplicantEvent } from '../utils/eventEffects';
 import { formatOccurrenceLabel } from '../utils/eventWindows';
 import { hasPermission } from '../utils/permissions';
 import OfflineBanner from '../components/common/OfflineBanner';
-import EventScreenHeader from '../components/events/EventScreenHeader';
+import ScreenHeader from '../components/common/ScreenHeader';
 import OccurrenceStatusBadge from '../components/events/OccurrenceStatusBadge';
 import StatusBanner from '../components/events/StatusBanner';
 import EventProgressTab from '../screens/events/EventProgressTab';
@@ -111,7 +111,7 @@ function Shell({ initialTab, navigation }: Pick<Props, 'initialTab' | 'navigatio
   };
 
   const header = (
-    <EventScreenHeader
+    <ScreenHeader
       title={event?.eventName ?? 'Event'}
       subtitle={occurrence ? formatOccurrenceLabel(occurrence) : undefined}
       onBack={() => navigation.goBack()}

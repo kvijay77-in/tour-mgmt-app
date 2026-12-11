@@ -33,7 +33,8 @@ import { BaggageDisposition, BaggageStatus, RiderBaggageStatus, TourRider, TourR
 import { AppStackParamList } from '../../types/navigation';
 import { logger } from '../../utils/logger';
 import ConfirmDialog from '../../components/artifacts/ConfirmDialog';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import { goHomeAction } from '../../navigation/modules';
 import ReadOnlyProfileHeader from '../../components/events/ReadOnlyProfileHeader';
 import StatusBanner from '../../components/events/StatusBanner';
 
@@ -263,7 +264,7 @@ export default function RiderExitScreen({ navigation }: RiderExitScreenProps) {
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader title="Rider exit" showTourChip onBack={() => navigation.goBack()} />
+      <ScreenHeader title="Rider exit" showTourChip onBack={() => navigation.dispatch(goHomeAction())} backIcon="home" />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {isOffline ? <StatusBanner kind="warning" message={RIDER_EXIT_MESSAGES.OFFLINE} /> : null}

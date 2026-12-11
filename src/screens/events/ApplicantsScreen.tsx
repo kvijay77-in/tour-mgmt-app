@@ -61,7 +61,7 @@ import ApplicantDetailPanel, {
   ApplicantStatusPill,
   ParticipantRefList,
 } from '../../components/events/ApplicantDetailPanel';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import StatusBanner from '../../components/events/StatusBanner';
 
 const TAG = 'ApplicantsScreen';
@@ -382,7 +382,7 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader
+      <ScreenHeader
         title="Applicants"
         showTourChip
         onBack={() => navigation.goBack()}

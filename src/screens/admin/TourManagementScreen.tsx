@@ -42,7 +42,7 @@ import {
   TriState,
 } from '../../utils/rideSelfService';
 import { getEventErrorMessage } from '../../constants/eventMessages';
-import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const TAG = 'TourManagementScreen';
 
@@ -62,7 +62,6 @@ interface TourManagementScreenProps {
 }
 
 export default function TourManagementScreen({ readOnly, onClose }: TourManagementScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const [tours, setTours] = useState<Tour[]>([]);
   const [selectedTourId, setSelectedTourId] = useState<string | null>(null);
   const [tour, setTour] = useState<Tour | null>(null);
@@ -406,12 +405,7 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: headerTop }]}>
-        <Text style={styles.title}>Define/Update Tour</Text>
-        <TouchableOpacity onPress={onClose} accessibilityRole="button">
-          <Text style={styles.closeText}>Close</Text>
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Define / Update tour" onBack={onClose} backIcon="home" />
       {isLoading ? <ActivityIndicator size="large" color={COLORS.primary} /> : (
         <ScrollView contentContainerStyle={styles.content}>
           {error && <Text style={styles.error}>{error}</Text>}
@@ -823,10 +817,6 @@ function quitRidingSummary(rideValue: TriState, tourValue: boolean): string {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.white },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20,
-    paddingBottom: HEADER_PADDING_BOTTOM, borderBottomWidth: 1, borderBottomColor: COLORS.borderLight },
-  title: { fontSize: HEADER_TITLE_SIZE, fontWeight: '700', color: COLORS.textPrimary },
-  closeText: { color: COLORS.primary, fontWeight: '600' },
   content: { padding: 20, maxWidth: 900, width: '100%', alignSelf: 'center' },
   sectionTitle: { fontSize: 17, fontWeight: '700', color: COLORS.textPrimary, marginTop: 18, marginBottom: 10 },
   selectionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

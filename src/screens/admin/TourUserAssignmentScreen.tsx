@@ -42,7 +42,8 @@ import {
   isPitStopUserRole,
   resolvePrimaryRole,
 } from '../../utils/permissions';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import { goHomeAction } from '../../navigation/modules';
 import StatusBanner from '../../components/events/StatusBanner';
 
 const TAG = 'TourUserAssignmentScreen';
@@ -373,7 +374,7 @@ export default function TourUserAssignmentScreen({ userId, navigation }: TourUse
   if (userGone) {
     return (
       <View style={styles.container}>
-        <EventScreenHeader title="Tour assignments" onBack={() => navigation.goBack()} />
+        <ScreenHeader title="Tour assignments" onBack={() => navigation.dispatch(goHomeAction())} backIcon="home" />
         <View style={styles.centered}>
           <MaterialIcons name="person-off" size={48} color={COLORS.textSecondary} />
           <Text style={styles.centeredText}>{TOUR_USER_MESSAGES.USER_GONE}</Text>
@@ -594,7 +595,7 @@ export default function TourUserAssignmentScreen({ userId, navigation }: TourUse
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader title="Tour assignments" showTourChip onBack={() => navigation.goBack()} />
+      <ScreenHeader title="Tour assignments" showTourChip onBack={() => navigation.dispatch(goHomeAction())} backIcon="home" />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {!tourId ? <StatusBanner kind="warning" message={TOUR_USER_MESSAGES.NO_TOUR} /> : null}
         {isOffline ? <StatusBanner kind="warning" message={TOUR_USER_MESSAGES.OFFLINE} /> : null}

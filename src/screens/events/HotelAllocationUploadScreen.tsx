@@ -43,7 +43,7 @@ import { toLocalDateString } from '../../utils/eventActivity';
 import { logger } from '../../utils/logger';
 import RowErrorTable from '../../components/events/RowErrorTable';
 import StatusBanner from '../../components/events/StatusBanner';
-import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const TAG = 'HotelAllocationUploadScreen';
 const POLL_INTERVAL_MS = 3_000;
@@ -138,7 +138,6 @@ async function refreshTodayStays(tourId: string): Promise<void> {
 }
 
 export default function HotelAllocationUploadScreen({ onClose }: HotelAllocationUploadScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const { tour } = useTour();
   const { isOffline } = useOffline();
   const tourId = tour?.tourId;
@@ -300,12 +299,7 @@ export default function HotelAllocationUploadScreen({ onClose }: HotelAllocation
   const uploadDisabled = pickDisabled || !file;
 
   const header = (
-    <View style={[styles.header, { paddingTop: headerTop }]}>
-      <Text style={styles.headerTitle}>Upload hotel allocations</Text>
-      <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" hitSlop={8} onPress={onClose}>
-        <MaterialIcons name="close" size={24} color={COLORS.white} />
-      </TouchableOpacity>
-    </View>
+    <ScreenHeader title="Upload hotel allocations" onBack={onClose} backIcon="close" />
   );
 
   if (phase.type === 'notFound') {
@@ -474,15 +468,6 @@ export default function HotelAllocationUploadScreen({ onClose }: HotelAllocation
 
 const styles = StyleSheet.create({
   container: { backgroundColor: COLORS.background, flex: 1 },
-  header: {
-    alignItems: 'center',
-    backgroundColor: COLORS.primary,
-    flexDirection: 'row',
-    gap: 8,
-    paddingBottom: HEADER_PADDING_BOTTOM,
-    paddingHorizontal: 16,
-  },
-  headerTitle: { color: COLORS.white, flex: 1, fontSize: HEADER_TITLE_SIZE, fontWeight: '700' },
   content: { alignSelf: 'center', gap: 12, maxWidth: 960, padding: 16, paddingBottom: 32, width: '100%' },
   centered: { alignItems: 'center', flex: 1, gap: 12, justifyContent: 'center', padding: 24 },
   centeredText: { color: COLORS.textPrimary, fontSize: 15, textAlign: 'center' },

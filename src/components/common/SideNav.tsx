@@ -17,13 +17,12 @@ import TourChip, { openChangeTour } from '../tour/TourChip';
 import { useNotifications } from '../../context/NotificationContext';
 import { navigationRef } from '../../navigation/navigationRef';
 import {
+  HOME_TARGET,
   ModuleIconName,
   ModuleTarget,
   VisibleModuleSection,
   navigateToModuleAction,
 } from '../../navigation/modules';
-
-const HOME_TARGET: ModuleTarget = { route: 'Home', params: undefined };
 
 function getFocusedStackRouteName(): string | undefined {
   if (!navigationRef.isReady()) return undefined;

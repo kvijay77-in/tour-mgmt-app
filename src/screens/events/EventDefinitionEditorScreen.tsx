@@ -53,7 +53,7 @@ import { validateDateRange } from '../../utils/eventWindows';
 import { logger } from '../../utils/logger';
 import { hasPermission } from '../../utils/permissions';
 import ActivityEffectFields from '../../components/events/ActivityEffectFields';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import { FormTextField, FormToggle, RuleSelectorField } from '../../components/events/FormFields';
 import StatusBanner from '../../components/events/StatusBanner';
 import TypeCodeMultiSelect, { useIdCodeTypeOptions } from '../../components/events/TypeCodeMultiSelect';
@@ -936,7 +936,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
   if (notFound) {
     return (
       <View style={styles.container}>
-        <EventScreenHeader title="Event" onBack={() => navigation.goBack()} />
+        <ScreenHeader title="Event" onBack={() => navigation.goBack()} />
         <View style={styles.centered}>
           <MaterialIcons name="event-busy" size={48} color={COLORS.textSecondary} />
           <Text style={styles.notFoundText}>This event no longer exists. It may have been removed elsewhere.</Text>
@@ -950,7 +950,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader title={title} subtitle={isCreate ? undefined : original?.eventId} showTourChip={isCreate} onBack={() => navigation.goBack()} />
+      <ScreenHeader title={title} subtitle={isCreate ? undefined : original?.eventId} showTourChip={isCreate} onBack={() => navigation.goBack()} />
 
       {isLoading ? (
         <View style={styles.centered}><ActivityIndicator color={COLORS.primary} /></View>

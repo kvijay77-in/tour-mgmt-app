@@ -34,7 +34,7 @@ import { Hotel, RoomAllocation } from '../../types/models';
 import { AppStackParamList } from '../../types/navigation';
 import { isValidDateString } from '../../utils/eventActivity';
 import { logger } from '../../utils/logger';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import ReadOnlyProfileHeader from '../../components/events/ReadOnlyProfileHeader';
 import StatusBanner from '../../components/events/StatusBanner';
 
@@ -277,7 +277,7 @@ export default function HotelAllocationAdjustScreen({ riderId, stayDate, navigat
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader title="Room allocation" subtitle={`Night of ${stayDate}`} onBack={() => navigation.goBack()} />
+      <ScreenHeader title="Room allocation" subtitle={`Night of ${stayDate}`} onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {isOffline ? <StatusBanner kind="warning" message={HOTEL_MESSAGES.OFFLINE} /> : null}

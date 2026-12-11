@@ -57,7 +57,7 @@ import { hasPermission } from '../../utils/permissions';
 import ConfirmDialog from '../../components/artifacts/ConfirmDialog';
 import ActivityChipList, { getOverrideBadges } from '../../components/events/ActivityChipList';
 import ActivityOverrideEditor from '../../components/events/ActivityOverrideEditor';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import OccurrenceStatusBadge from '../../components/events/OccurrenceStatusBadge';
 import StatusBanner from '../../components/events/StatusBanner';
 import { useIdCodeTypeOptions } from '../../components/events/TypeCodeMultiSelect';
@@ -671,7 +671,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
   if (notFound) {
     return (
       <View style={styles.container}>
-        <EventScreenHeader title="Occurrences" onBack={() => navigation.goBack()} />
+        <ScreenHeader title="Occurrences" onBack={() => navigation.goBack()} />
         <View style={styles.centered}>
           <MaterialIcons name="event-busy" size={48} color={COLORS.textSecondary} />
           <Text style={styles.notFoundText}>This event no longer exists. It may have been removed elsewhere.</Text>
@@ -1033,7 +1033,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader
+      <ScreenHeader
         title={event?.eventName ?? 'Occurrences'}
         subtitle={event ? `${event.eventId} · Occurrences` : undefined}
         onBack={() => navigation.goBack()}

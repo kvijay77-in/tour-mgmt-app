@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { useOffline } from '../../context/OfflineContext';
 import { useTour } from '../../context/TourContext';
@@ -25,7 +24,7 @@ import { reminderActivities } from '../../utils/applicantActions';
 import { isApplicantEvent } from '../../utils/eventEffects';
 import { formatOccurrenceLabel } from '../../utils/eventWindows';
 import { logger } from '../../utils/logger';
-import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader, { HeaderIconButton } from '../../components/common/ScreenHeader';
 
 const TAG = 'NotificationRemindersScreen';
 
@@ -43,7 +42,6 @@ function isActiveRide(ride: Ride): boolean {
 }
 
 export default function NotificationRemindersScreen({ onClose }: NotificationRemindersScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const { isOffline } = useOffline();
   const { tour } = useTour();
   const [rides, setRides] = useState<Ride[]>([]);
@@ -197,16 +195,14 @@ export default function NotificationRemindersScreen({ onClose }: NotificationRem
   }, [isOffline, load]);
 
   return (
-    <View style={[styles.container, { paddingTop: headerTop }]}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.iconButton} onPress={onClose} accessibilityLabel="Close reminders screen">
-          <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Send Reminders</Text>
-        <TouchableOpacity style={styles.refreshButton} onPress={() => void load()} disabled={isLoading || isOffline}>
-          <Text style={styles.refreshButtonText}>Refresh</Text>
-        </TouchableOpacity>
-      </View>
+    <View style={styles.container}>
+      <ScreenHeader
+        title="Send reminders"
+        showTourChip
+        onBack={onClose}
+        backIcon="home"
+        right={<HeaderIconButton icon="refresh" accessibilityLabel="Refresh" onPress={() => void load()} disabled={isLoading || isOffline} />}
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}
@@ -299,23 +295,6 @@ export default function NotificationRemindersScreen({ onClose }: NotificationRem
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    paddingHorizontal: 12,
-    paddingBottom: HEADER_PADDING_BOTTOM,
-  },
-  iconButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { flex: 1, marginLeft: 6, color: COLORS.textPrimary, fontSize: 18, fontWeight: '700' },
-  refreshButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  refreshButtonText: { color: COLORS.white, fontSize: 13, fontWeight: '700' },
   content: { padding: 16, gap: 8 },
   sectionTitle: { marginTop: 8, color: COLORS.textSecondary, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
   infoText: { color: COLORS.textSecondary, fontSize: 13 },

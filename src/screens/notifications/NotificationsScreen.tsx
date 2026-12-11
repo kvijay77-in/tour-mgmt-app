@@ -8,11 +8,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { useNotifications } from '../../context/NotificationContext';
 import { NotificationItem } from '../../types/api';
-import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader, { HeaderIconButton } from '../../components/common/ScreenHeader';
 
 interface NotificationsScreenProps {
   onClose: () => void;
@@ -25,7 +24,6 @@ function formatTimeLabel(value: string): string {
 }
 
 export default function NotificationsScreen({ onClose }: NotificationsScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const { items, unreadCount, isLoading, isBackendAvailable, refresh, markAllRead, openTarget } = useNotifications();
   const isEmpty = items.length === 0;
   const title = useMemo(() => (
@@ -49,22 +47,19 @@ export default function NotificationsScreen({ onClose }: NotificationsScreenProp
   );
 
   return (
-    <View style={[styles.container, { paddingTop: headerTop }]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={onClose} style={styles.headerIconButton} accessibilityLabel="Close notifications">
-          <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{title}</Text>
-        <TouchableOpacity
-          onPress={() => void markAllRead()}
-          style={styles.headerActionButton}
-          disabled={unreadCount === 0}
-        >
-          <Text style={[styles.headerActionText, unreadCount === 0 && styles.headerActionTextDisabled]}>
-            Mark read
-          </Text>
-        </TouchableOpacity>
-      </View>
+    <View style={styles.container}>
+      <ScreenHeader
+        title={title}
+        onBack={onClose}
+        right={(
+          <HeaderIconButton
+            icon="done-all"
+            accessibilityLabel="Mark all as read"
+            onPress={() => void markAllRead()}
+            disabled={unreadCount === 0}
+          />
+        )}
+      />
 
       {!isBackendAvailable && (
         <View style={styles.banner}>
@@ -94,39 +89,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingBottom: HEADER_PADDING_BOTTOM,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerIconButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginLeft: 6,
-  },
-  headerActionButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-  },
-  headerActionText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.primary,
-  },
-  headerActionTextDisabled: {
-    color: COLORS.textDisabled,
   },
   banner: {
     backgroundColor: '#FFF4D6',

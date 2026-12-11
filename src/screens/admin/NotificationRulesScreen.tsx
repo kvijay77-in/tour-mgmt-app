@@ -10,7 +10,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { NotificationCategory, NotificationRule, NotificationTarget, UpsertNotificationRuleRequest } from '../../types/api';
 import {
@@ -27,7 +26,7 @@ import {
   isNotificationCategory,
   isNotificationPriority,
 } from '../../utils/notificationRuleForm';
-import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader, { HeaderIconButton } from '../../components/common/ScreenHeader';
 
 interface NotificationRulesScreenProps {
   onClose: () => void;
@@ -155,7 +154,6 @@ function validateForm(form: RuleFormState, limits: NotificationLimits): string |
 }
 
 export default function NotificationRulesScreen({ onClose }: NotificationRulesScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
   const [rules, setRules] = useState<NotificationRule[]>([]);
@@ -256,16 +254,13 @@ export default function NotificationRulesScreen({ onClose }: NotificationRulesSc
   };
 
   return (
-    <View style={[styles.container, { paddingTop: headerTop }]}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.iconButton} onPress={onClose} accessibilityLabel="Close notification rules">
-          <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notification Rules</Text>
-        <TouchableOpacity style={styles.actionButton} onPress={() => void refresh()}>
-          <Text style={styles.actionButtonText}>Refresh</Text>
-        </TouchableOpacity>
-      </View>
+    <View style={styles.container}>
+      <ScreenHeader
+        title="Notification rules"
+        onBack={onClose}
+        backIcon="home"
+        right={<HeaderIconButton icon="refresh" accessibilityLabel="Refresh" onPress={() => void refresh()} />}
+      />
 
       <View style={[styles.body, isDesktop && styles.bodyDesktop]}>
         <View style={[styles.listPane, isDesktop ? styles.listPaneDesktop : undefined]}>
@@ -403,38 +398,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    paddingHorizontal: 12,
-    paddingBottom: HEADER_PADDING_BOTTOM,
-  },
-  iconButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginLeft: 6,
-  },
-  actionButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  actionButtonText: {
-    color: COLORS.white,
-    fontSize: 13,
-    fontWeight: '700',
   },
   body: {
     flex: 1,

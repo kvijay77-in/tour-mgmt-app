@@ -10,11 +10,10 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { createNotification, describeUnexpectedNotificationError } from '../../services/api/notificationApi';
 import { DEFAULT_NOTIFICATION_LIMITS, getNotificationLimits, NotificationLimits } from '../../services/config/notificationLimitsService';
-import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader, { HeaderTextButton } from '../../components/common/ScreenHeader';
 
 interface NotificationAnnounceScreenProps {
   onClose: () => void;
@@ -63,7 +62,6 @@ function buildAudiences(preset: AudiencePreset, params: {
 }
 
 export default function NotificationAnnounceScreen({ onClose }: NotificationAnnounceScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
   const [ruleId, setRuleId] = useState('ANNOUNCEMENT');
@@ -141,16 +139,14 @@ export default function NotificationAnnounceScreen({ onClose }: NotificationAnno
   }, []);
 
   return (
-    <View style={[styles.container, { paddingTop: headerTop }]}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.iconButton} onPress={onClose} accessibilityLabel="Close announce screen">
-          <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Announce</Text>
-        <TouchableOpacity style={[styles.sendButton, isSubmitting && styles.sendButtonDisabled]} onPress={() => void submit()} disabled={isSubmitting}>
-          <Text style={styles.sendButtonText}>{isSubmitting ? 'Sending…' : 'Send'}</Text>
-        </TouchableOpacity>
-      </View>
+    <View style={styles.container}>
+      <ScreenHeader
+        title="Announce"
+        showTourChip
+        onBack={onClose}
+        backIcon="home"
+        right={<HeaderTextButton label="Send" busy={isSubmitting} onPress={() => void submit()} />}
+      />
 
       <ScrollView contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}>
         <Text style={styles.label}>Rule ID</Text>
@@ -245,41 +241,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    paddingHorizontal: 12,
-    paddingBottom: HEADER_PADDING_BOTTOM,
-  },
-  iconButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginLeft: 6,
-  },
-  sendButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  sendButtonDisabled: {
-    backgroundColor: COLORS.textDisabled,
-  },
-  sendButtonText: {
-    color: COLORS.white,
-    fontWeight: '700',
-    fontSize: 13,
   },
   content: {
     padding: 16,

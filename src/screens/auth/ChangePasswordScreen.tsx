@@ -20,14 +20,13 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { useAuth } from '../../context/AuthContext';
-import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 interface ChangePasswordScreenProps {
   onClose: () => void;
 }
 
 export default function ChangePasswordScreen({ onClose }: ChangePasswordScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const { changePassword, isAuthenticating, error } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -73,13 +72,7 @@ export default function ChangePasswordScreen({ onClose }: ChangePasswordScreenPr
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <View style={[styles.header, { paddingTop: headerTop }]}>
-        <TouchableOpacity onPress={onClose} style={styles.backButton}>
-          <MaterialIcons name="arrow-back" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Change Password</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="Change password" onBack={onClose} backIcon="close" />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -195,28 +188,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingBottom: HEADER_PADDING_BOTTOM,
-    paddingHorizontal: 8,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
-  },
-  backButton: {
-    padding: 6,
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    textAlign: 'center',
-  },
-  headerSpacer: {
-    width: 40,
   },
   scrollContent: {
     flexGrow: 1,

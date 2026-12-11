@@ -63,12 +63,13 @@ export interface VisibleModuleSection {
 const isAdministrator = (user: AuthUser) => user.userRole === UserRole.ADMINISTRATOR;
 const can = (permission: Permission) => (user: AuthUser) => hasPermission(user.userRole, permission);
 
-const USER_MANAGEMENT_GROUP = 'User management';
+const canManageTours = (user: AuthUser) =>
+  user.userRole === UserRole.ADMINISTRATOR || user.userRole === UserRole.SUPER_USER;
 
 export const MODULE_SECTIONS: ModuleSection[] = [
   {
-    id: 'ride',
-    title: 'Ride Day',
+    id: 'operations',
+    title: 'Operations',
     entries: [
       {
         id: 'ride-day',
@@ -80,14 +81,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
           || hasPermission(user.userRole, Permission.CHECKIN_RIDER),
         getTarget: () => ({ route: 'MainTabs', params: undefined }),
       },
-    ],
-  },
-  {
-    id: 'events',
-    title: 'Events',
-    entries: [
       {
-        // Route EventsHome registered in event-engine Phase 3.
         id: 'events-home',
         title: 'Events',
         icon: 'event',
@@ -104,16 +98,10 @@ export const MODULE_SECTIONS: ModuleSection[] = [
         isVisible: can(Permission.MANAGE_APPLICANTS),
         getTarget: () => ({ route: 'Applicants', params: undefined }),
       },
-    ],
-  },
-  {
-    id: 'hotels',
-    title: 'Hotels & Baggage',
-    entries: [
       {
-        // Route HotelManagement registered in event-engine Phase 6.
+        // Room allocation (upload + manual); hotels are defined under Tour setup.
         id: 'hotel-management',
-        title: 'Hotels & Baggage',
+        title: 'Hotels',
         icon: 'hotel',
         isVisible: can(Permission.MANAGE_HOTEL_ALLOCATIONS),
         getTarget: () => ({ route: 'HotelManagement', params: undefined }),
@@ -121,24 +109,44 @@ export const MODULE_SECTIONS: ModuleSection[] = [
     ],
   },
   {
-    id: 'admin',
-    title: 'Administration',
+    id: 'tour-setup',
+    title: 'Tour setup',
     entries: [
       {
         id: 'tour-management',
-        title: 'Define/Update Tour',
+        title: 'Define / Update tour',
         icon: 'edit-road',
-        isVisible: (user) =>
-          user.userRole === UserRole.ADMINISTRATOR || user.userRole === UserRole.SUPER_USER,
+        isVisible: canManageTours,
         getTarget: (user) => ({ route: 'TourManagement', params: { readOnly: !isAdministrator(user) } }),
       },
       {
         id: 'ride-status-management',
         tourFeature: 'rideStatus',
-        title: 'Ride status management',
+        title: 'Ride status',
         icon: 'route',
         isVisible: isAdministrator,
         getTarget: () => ({ route: 'RideStatusManagement', params: undefined }),
+      },
+      {
+        id: 'event-definitions',
+        title: 'Event definitions',
+        icon: 'event-note',
+        isVisible: can(Permission.MANAGE_EVENTS),
+        getTarget: () => ({ route: 'EventDefinitionList', params: undefined }),
+      },
+      {
+        id: 'hotel-definitions',
+        title: 'Hotel definitions',
+        icon: 'domain',
+        isVisible: can(Permission.MANAGE_HOTEL_ALLOCATIONS),
+        getTarget: () => ({ route: 'HotelDefinitions', params: undefined }),
+      },
+      {
+        id: 'rider-profile-definitions',
+        title: 'Rider profiles',
+        icon: 'badge',
+        isVisible: can(Permission.RIDER_PROFILE_DEFINITION_MANAGE),
+        getTarget: () => ({ route: 'RiderProfileDefinitions', params: undefined }),
       },
       {
         id: 'artifacts',
@@ -154,11 +162,16 @@ export const MODULE_SECTIONS: ModuleSection[] = [
         isVisible: can(Permission.MANAGE_PERSONAL_CODES),
         getTarget: () => ({ route: 'PersonalCodes', params: undefined }),
       },
+    ],
+  },
+  {
+    id: 'people',
+    title: 'People',
+    entries: [
       {
         id: 'user-onboarding',
-        title: 'New user onboarding',
+        title: 'Onboard user',
         icon: 'person-add',
-        group: USER_MANAGEMENT_GROUP,
         isVisible: isAdministrator,
         getTarget: () => ({ route: 'UserOnboarding', params: undefined }),
       },
@@ -166,33 +179,22 @@ export const MODULE_SECTIONS: ModuleSection[] = [
         id: 'user-enable-disable',
         title: 'Enable / Disable user',
         icon: 'toggle-on',
-        group: USER_MANAGEMENT_GROUP,
         isVisible: isAdministrator,
         getTarget: () => ({ route: 'UserEnableDisable', params: undefined }),
-      },
-      {
-        id: 'user-delete',
-        title: 'Delete user',
-        icon: 'delete-outline',
-        group: USER_MANAGEMENT_GROUP,
-        isVisible: isAdministrator,
-        getTarget: () => ({ route: 'UserDelete', params: undefined }),
       },
       {
         id: 'user-modify',
         title: 'Modify user',
         icon: 'edit',
-        group: USER_MANAGEMENT_GROUP,
         isVisible: isAdministrator,
         getTarget: () => ({ route: 'UserModify', params: undefined }),
       },
       {
-        // Route EventDefinitionList registered in event-engine Phase 3.
-        id: 'event-definitions',
-        title: 'Event definitions',
-        icon: 'event-note',
-        isVisible: can(Permission.MANAGE_EVENTS),
-        getTarget: () => ({ route: 'EventDefinitionList', params: undefined }),
+        id: 'user-delete',
+        title: 'Delete user',
+        icon: 'delete-outline',
+        isVisible: isAdministrator,
+        getTarget: () => ({ route: 'UserDelete', params: undefined }),
       },
       {
         id: 'tour-assignments',
@@ -209,13 +211,12 @@ export const MODULE_SECTIONS: ModuleSection[] = [
         isVisible: can(Permission.RIDER_EXIT),
         getTarget: () => ({ route: 'RiderExit', params: undefined }),
       },
-      {
-        id: 'rider-profile-definitions',
-        title: 'Rider profile definitions',
-        icon: 'badge',
-        isVisible: can(Permission.RIDER_PROFILE_DEFINITION_MANAGE),
-        getTarget: () => ({ route: 'RiderProfileDefinitions', params: undefined }),
-      },
+    ],
+  },
+  {
+    id: 'notifications',
+    title: 'Notifications',
+    entries: [
       {
         id: 'notifications-announce',
         title: 'Announce',
@@ -225,7 +226,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
       },
       {
         id: 'notification-rules',
-        title: 'Notification Rules',
+        title: 'Notification rules',
         icon: 'notifications-active',
         isVisible: can(Permission.NOTIFICATION_MANAGE),
         getTarget: () => ({ route: 'NotificationRules', params: undefined }),
@@ -278,6 +279,13 @@ export function getVisibleModuleSections(user: AuthUser, tour: Tour | null): Vis
       }];
     }),
   })).filter((section) => section.entries.length > 0);
+}
+
+export const HOME_TARGET: ModuleTarget = { route: 'Home', params: undefined };
+
+/** Returns to Home (the action behind a module screen's Home header icon). */
+export function goHomeAction() {
+  return navigateToModuleAction(HOME_TARGET);
 }
 
 /** Navigates to the target, returning to it if it is already in the stack. */

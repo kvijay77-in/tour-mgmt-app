@@ -49,7 +49,7 @@ import { getQuickActions, QuickAction } from '../../utils/occurrenceQuickActions
 import { hasPermission } from '../../utils/permissions';
 import { allowsEventWrites } from '../../utils/tourSelection';
 import ConfirmDialog from '../../components/artifacts/ConfirmDialog';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import OccurrenceStatusBadge from '../../components/events/OccurrenceStatusBadge';
 import OfflineBanner from '../../components/common/OfflineBanner';
 import StatusBanner from '../../components/events/StatusBanner';
@@ -257,7 +257,7 @@ export default function EventsHomeScreen({ navigation }: EventsHomeScreenProps) 
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader
+      <ScreenHeader
         title="Events"
         showTourChip
         onBack={hasHome ? goHome : undefined}

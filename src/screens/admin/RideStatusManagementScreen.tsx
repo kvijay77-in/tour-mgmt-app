@@ -22,7 +22,7 @@ import { publishDashboardRefreshEvent } from '../../services/dashboard/dashboard
 import { Ride, RideStatus } from '../../types/models';
 import { logger } from '../../utils/logger';
 import { getLocalToday } from '../../utils/dates';
-import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const TAG = 'RideStatusManagementScreen';
 
@@ -67,7 +67,6 @@ export default function RideStatusManagementScreen({
   onStatusChanged,
   blockedMessage = null,
 }: RideStatusManagementScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const [rides, setRides] = useState<Ride[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -180,15 +179,8 @@ export default function RideStatusManagementScreen({
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: headerTop }]}>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.title}>Ride Status Management</Text>
-          <Text style={styles.subtitle}>Allowed transitions: PLANNED → OPEN, OPEN → STARTED, STARTED → COMPLETED</Text>
-        </View>
-        <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-          <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Ride status" showTourChip onBack={onClose} backIcon="home" />
+      <Text style={styles.intro}>Allowed transitions: PLANNED → OPEN, OPEN → STARTED, STARTED → COMPLETED</Text>
 
       {isLoading ? (
         <View style={styles.centeredState}>
@@ -301,32 +293,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-  header: {
+  intro: {
     paddingHorizontal: 16,
-    paddingBottom: HEADER_PADDING_BOTTOM,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  headerTitleWrap: {
-    flex: 1,
-  },
-  title: {
-    fontSize: HEADER_TITLE_SIZE,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  subtitle: {
-    marginTop: 2,
+    paddingTop: 12,
     fontSize: 12,
     color: COLORS.textSecondary,
-  },
-  closeButton: {
-    padding: 4,
   },
   centeredState: {
     flex: 1,

@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-11_
 
-`AppNavigator.tsx` registers `Applicants`, `EventsHome`, `EventDefinitionList`, `EventDefinitionEditor`, `OccurrenceManagement`, `OccurrenceRegistrations`, `EventOccurrence` (tabbed dashboard: Event progress | Scan | Activity Log), `BaggageReconciliation`, `RiderProgress`, `HotelManagement`, `HotelAllocationUpload`, `HotelAllocationAdjust` and `RiderExit` behind permission gates. The Events and Hotels & Baggage Home tiles use the same gates through `src/navigation/modules.ts`.
+`AppNavigator.tsx` registers `Applicants`, `EventsHome`, `EventDefinitionList`, `EventDefinitionEditor`, `OccurrenceManagement`, `OccurrenceRegistrations`, `EventOccurrence` (tabbed dashboard: Event progress | Scan | Activity Log), `BaggageReconciliation`, `RiderProgress`, `HotelManagement`, `HotelDefinitions`, `HotelAllocationUpload`, `HotelAllocationAdjust` and `RiderExit` behind permission gates. The Events, Hotels (room allocation, Operations section) and Hotel definitions (hotel master list, Tour setup section) Home tiles use the same gates through `src/navigation/modules.ts`; both hotel screens need `MANAGE_HOTEL_ALLOCATIONS`.
 
 **Events screen (`EventsHome`)**: lists the occurrences whose dates cover today (`activeOn`) grouped by event (name, location; row = date or date range and `#seq`, status badge, chevron). ACTIVE/COMPLETED rows open `EventOccurrence` when the user has at least one permitted tab; PLANNED/CANCELLED rows are disabled. PS_x/Hotel Staff see an occurrence only if an activity is available to them or they have VIEW_DASHBOARD. A compact "Manage" section (online only) links to definitions, applicants, per-event occurrences and per-occurrence registrations, by permission.
 
@@ -22,7 +22,8 @@ flowchart TD
   Scan --> Resolve[Resolve scanned type and rider or baggage]
   Resolve --> Validate[Check occurrence, activity and assignment]
   Validate --> Record[Record activity or queue supported offline scan]
-  Home --> Hotels[Hotels and room allocations]
+  Home --> Hotels[Hotels: room allocations]
+  Home --> HotelDefs[Hotel definitions]
 ```
 
 Scanning resolves the code type before presenting an activity confirmation; a rider QR code cannot silently be used as a baggage code. Occurrence status and activity assignment limit choices. Administrators can edit definitions and occurrences; Super Users can manage occurrences; assigned crew can scan eligible activities. The UI has its own `Permission.MANAGE_EVENT_OCCURRENCES` identifier in `src/types/models.ts`; **backend permission names and semantics must be checked against [backend RBAC](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/rbac.md)** rather than treating the client identifier as a backend contract.

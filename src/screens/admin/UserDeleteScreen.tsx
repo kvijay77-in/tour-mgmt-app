@@ -16,7 +16,7 @@ import {
   listCognitoUsersWithRoles,
 } from '../../services/auth/cognitoUserManagementService';
 import { logger } from '../../utils/logger';
-import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const TAG = 'UserDeleteScreen';
 
@@ -25,7 +25,6 @@ interface UserDeleteScreenProps {
 }
 
 export default function UserDeleteScreen({ onClose }: UserDeleteScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const [users, setUsers] = useState<CognitoManagedUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmittingFor, setIsSubmittingFor] = useState<string | null>(null);
@@ -100,15 +99,8 @@ export default function UserDeleteScreen({ onClose }: UserDeleteScreenProps) {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: headerTop }]}>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.title}>Delete User</Text>
-          <Text style={styles.subtitle}>Choose a user and confirm permanent deletion from Cognito.</Text>
-        </View>
-        <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-          <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Delete user" onBack={onClose} backIcon="home" />
+      <Text style={styles.intro}>Choose a user and confirm permanent deletion from Cognito.</Text>
 
       {isLoading ? (
         <View style={styles.centeredState}>
@@ -187,32 +179,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-  header: {
+  intro: {
     paddingHorizontal: 16,
-    paddingBottom: HEADER_PADDING_BOTTOM,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  headerTitleWrap: {
-    flex: 1,
-  },
-  title: {
-    fontSize: HEADER_TITLE_SIZE,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  subtitle: {
-    marginTop: 2,
+    paddingTop: 12,
     fontSize: 12,
     color: COLORS.textSecondary,
-  },
-  closeButton: {
-    padding: 4,
   },
   centeredState: {
     flex: 1,

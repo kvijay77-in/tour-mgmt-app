@@ -58,6 +58,7 @@ export type AppStackParamList = {
   RiderProgress: { riderId: string; eventId?: string; occurrenceId?: string };
   // Event engine Phase 6
   HotelManagement: undefined;
+  HotelDefinitions: undefined;
   HotelAllocationUpload: undefined;
   HotelAllocationAdjust: { riderId: string; stayDate: string };
   // Event engine Phase 7

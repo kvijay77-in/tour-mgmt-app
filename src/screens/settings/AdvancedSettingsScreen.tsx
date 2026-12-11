@@ -24,7 +24,7 @@ import {
   saveSyncSettingOverrides,
 } from '../../services/sync/syncSettingsService';
 import { logger } from '../../utils/logger';
-import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const TAG = 'AdvancedSettingsScreen';
 
@@ -49,7 +49,6 @@ function pickEditable(source: Record<UserEditableSyncSettingKey, number>): Draft
 }
 
 export default function AdvancedSettingsScreen({ onClose }: AdvancedSettingsScreenProps) {
-  const headerTop = useHeaderTopPadding();
   const orgSettings = useMemo(() => pickEditable(getOrgSyncSettings()), []);
   const [draft, setDraft] = useState<Draft>(() => pickEditable(getSyncSettings()));
   const [saved, setSaved] = useState<Draft>(() => pickEditable(getSyncSettings()));
@@ -104,13 +103,7 @@ export default function AdvancedSettingsScreen({ onClose }: AdvancedSettingsScre
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: headerTop }]}>
-        <TouchableOpacity accessibilityLabel="Back" onPress={onClose} style={styles.backButton}>
-          <MaterialIcons name="arrow-back" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Advanced settings</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="Advanced settings" onBack={onClose} />
 
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.intro}>
@@ -184,18 +177,6 @@ export default function AdvancedSettingsScreen({ onClose }: AdvancedSettingsScre
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingBottom: HEADER_PADDING_BOTTOM,
-    paddingHorizontal: 8,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
-  },
-  backButton: { padding: 6 },
-  headerTitle: { flex: 1, fontSize: 18, fontWeight: '700', color: COLORS.textPrimary, textAlign: 'center' },
-  headerSpacer: { width: 40 },
   content: { padding: 16, paddingBottom: 32 },
   intro: { color: COLORS.textSecondary, fontSize: 13, marginBottom: 12 },
   row: {
