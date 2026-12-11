@@ -43,7 +43,7 @@ import { AppStackParamList } from '../../types/navigation';
 import { ActivityStep, buildActivitySteps } from '../../utils/eventActivity';
 import { logger } from '../../utils/logger';
 import ActivityStepper from '../../components/events/ActivityStepper';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import OccurrenceStatusBadge from '../../components/events/OccurrenceStatusBadge';
 import OfflineBanner from '../../components/common/OfflineBanner';
 import StatusBanner from '../../components/events/StatusBanner';
@@ -295,7 +295,7 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader
+      <ScreenHeader
         title={riderName}
         subtitle={`${riderId} · Event progress`}
         onBack={() => navigation.goBack()}

@@ -29,7 +29,7 @@ import { useOffline } from '../../context/OfflineContext';
 import OfflineBanner from '../../components/common/OfflineBanner';
 import NotificationBell from '../../components/common/NotificationBell';
 import TourChip from '../../components/tour/TourChip';
-import { canUseAdvancedSettings } from '../../utils/permissions';
+import { canUseAdvancedSettings, canViewAllTours } from '../../utils/permissions';
 import { useTour } from '../../context/TourContext';
 import { loadOrgConfig } from '../../services/config/orgConfigService';
 import { AppStackParamList } from '../../types/navigation';
@@ -40,8 +40,20 @@ import {
   resetToModuleAction,
   useVisibleModules,
 } from '../../navigation/modules';
+import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 const TAG = 'HomeScreen';
+
+/** Compact launcher grid: 3 tiles a row on phones, 4 on wide phones/tablets. */
+const CONTENT_PADDING = 16;
+const TILE_GAP = 8;
+const WIDE_PHONE_MIN_WIDTH = 560;
+const DESKTOP_TILE_WIDTH = 150;
+
+function getMobileTileWidth(screenWidth: number): number {
+  const columns = screenWidth >= WIDE_PHONE_MIN_WIDTH ? 4 : 3;
+  return Math.floor((screenWidth - CONTENT_PADDING * 2 - TILE_GAP * (columns - 1)) / columns);
+}
 
 interface EntryGroup {
   key: string;
@@ -63,6 +75,7 @@ function groupEntries(entries: VisibleModuleEntry[]): EntryGroup[] {
 }
 
 export default function HomeScreen() {
+  const headerTop = useHeaderTopPadding();
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -71,15 +84,17 @@ export default function HomeScreen() {
   const { isOfflineSupported } = useOffline();
   const unsentCount = pendingCount + failedCount;
   const { tour, isReadOnly, canChangeTour } = useTour();
+  const needsTourPrompt = !tour && canViewAllTours(user?.userRole);
   const { sections, entries } = useVisibleModules();
   const [orgName, setOrgName] = useState<string | null>(null);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
 
   const isDesktop = width >= DESKTOP_MIN_WIDTH;
+  const tileWidth = isDesktop ? DESKTOP_TILE_WIDTH : getMobileTileWidth(width);
   const singleEntry = entries.length === 1 ? entries[0] : null;
 
   useEffect(() => {
-    if (singleEntry) {
+    if (singleEntry && !singleEntry.disabled) {
       navigation.dispatch(resetToModuleAction(singleEntry.target));
     }
   }, [navigation, singleEntry]);
@@ -96,7 +111,7 @@ export default function HomeScreen() {
     };
   }, []);
 
-  if (singleEntry) {
+  if (singleEntry && !singleEntry.disabled) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" color={COLORS.primary} />
@@ -110,7 +125,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
+      <View style={[styles.header, { paddingTop: headerTop }]}>
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle} numberOfLines={1}>{orgName ?? 'Tour Management'}</Text>
           <TourChip light style={styles.tourChip} />
@@ -139,6 +154,22 @@ export default function HomeScreen() {
           </View>
         )}
 
+        {needsTourPrompt && (
+          <View style={styles.readOnlyBanner}>
+            <MaterialIcons name="info-outline" size={16} color={COLORS.warning} />
+            <Text style={styles.readOnlyText}>
+              No tour is active. Choose a tour to work on its applications and plans.
+            </Text>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('ChangeTour')}
+              accessibilityRole="button"
+              accessibilityLabel="Choose tour"
+            >
+              <Text style={styles.chooseTourText}>Choose tour</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {sections.length === 0 && (
           <Text style={styles.emptyText}>No modules are available for your role.</Text>
         )}
@@ -153,13 +184,15 @@ export default function HomeScreen() {
                   {group.entries.map((entry) => (
                     <TouchableOpacity
                       key={entry.id}
-                      style={[styles.tile, isDesktop ? styles.tileDesktop : styles.tileMobile]}
+                      style={[styles.tile, { width: tileWidth }, entry.disabled && styles.tileDisabled]}
                       onPress={() => openEntry(entry)}
+                      disabled={entry.disabled}
                       accessibilityRole="button"
                       accessibilityLabel={entry.title}
+                      accessibilityState={{ disabled: entry.disabled }}
                     >
-                      <MaterialIcons name={entry.icon} size={28} color={COLORS.primary} />
-                      <Text style={styles.tileText}>{entry.title}</Text>
+                      <MaterialIcons name={entry.icon} size={24} color={COLORS.primary} />
+                      <Text style={styles.tileText} numberOfLines={2}>{entry.title}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -262,7 +295,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     backgroundColor: COLORS.primary,
   },
   headerTextWrap: {
@@ -270,12 +303,12 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: HEADER_TITLE_SIZE,
     fontWeight: 'bold',
     color: COLORS.white,
   },
   tourChip: {
-    marginTop: 4,
+    marginTop: 2,
   },
   readOnlyBanner: {
     flexDirection: 'row',
@@ -287,6 +320,11 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.warning + '14',
     borderWidth: 1,
     borderColor: COLORS.warning + '55',
+  },
+  chooseTourText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.primary,
   },
   readOnlyText: {
     flex: 1,
@@ -301,7 +339,8 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   content: {
-    padding: 16,
+    paddingHorizontal: CONTENT_PADDING,
+    paddingTop: 12,
   },
   emptyText: {
     fontSize: 14,
@@ -310,14 +349,14 @@ const styles = StyleSheet.create({
     marginTop: 24,
   },
   section: {
-    marginBottom: 20,
+    marginBottom: 12,
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
     textTransform: 'uppercase',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   groupLabel: {
     fontSize: 13,
@@ -329,25 +368,22 @@ const styles = StyleSheet.create({
   tileGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 12,
+    gap: TILE_GAP,
   },
   tile: {
-    minHeight: 96,
-    borderRadius: 12,
+    minHeight: 68,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: 12,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 4,
   },
-  tileMobile: {
-    width: '47%',
-  },
-  tileDesktop: {
-    width: 180,
+  tileDisabled: {
+    opacity: 0.45,
   },
   badgeDot: {
     position: 'absolute',
@@ -364,7 +400,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.danger,
   },
   tileText: {
-    fontSize: 14,
+    fontSize: 12,
+    lineHeight: 15,
     fontWeight: '600',
     color: COLORS.textPrimary,
     textAlign: 'center',

@@ -19,9 +19,11 @@ import { useOffline } from '../context/OfflineContext';
 import { useTour } from '../context/TourContext';
 import { OccurrenceStatus, Permission } from '../types/models';
 import { AppStackParamList, EventOccurrenceTab, EventOccurrenceTabParamList } from '../types/navigation';
+import { isApplicantEvent } from '../utils/eventEffects';
+import { formatOccurrenceLabel } from '../utils/eventWindows';
 import { hasPermission } from '../utils/permissions';
 import OfflineBanner from '../components/common/OfflineBanner';
-import EventScreenHeader from '../components/events/EventScreenHeader';
+import ScreenHeader from '../components/common/ScreenHeader';
 import OccurrenceStatusBadge from '../components/events/OccurrenceStatusBadge';
 import StatusBanner from '../components/events/StatusBanner';
 import EventProgressTab from '../screens/events/EventProgressTab';
@@ -91,14 +93,15 @@ function Shell({ initialTab, navigation }: Pick<Props, 'initialTab' | 'navigatio
   const canScan = role ? hasPermission(role, Permission.EVENT_SCAN) : false;
   const isActive = occurrence?.status === OccurrenceStatus.ACTIVE;
   const canViewLog = canViewDashboard || canScan;
+  const isApplicant = isApplicantEvent(event);
 
   const tabs = useMemo<EventOccurrenceTab[]>(() => {
     const result: EventOccurrenceTab[] = [];
     if (canViewDashboard) result.push('Progress');
-    if (canScan && isActive) result.push('Scan');
+    if (canScan && isActive && !isApplicant) result.push('Scan');
     if (canViewLog) result.push('Log');
     return result;
-  }, [canViewDashboard, canScan, isActive, canViewLog]);
+  }, [canViewDashboard, canScan, isActive, isApplicant, canViewLog]);
 
   const initialRoute = initialTab && tabs.includes(initialTab) ? initialTab : tabs[0];
 
@@ -108,9 +111,9 @@ function Shell({ initialTab, navigation }: Pick<Props, 'initialTab' | 'navigatio
   };
 
   const header = (
-    <EventScreenHeader
+    <ScreenHeader
       title={event?.eventName ?? 'Event'}
-      subtitle={occurrence ? `${occurrence.date} #${occurrence.seq}` : undefined}
+      subtitle={occurrence ? formatOccurrenceLabel(occurrence) : undefined}
       onBack={() => navigation.goBack()}
       right={(
         <>

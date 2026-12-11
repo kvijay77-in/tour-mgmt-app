@@ -22,7 +22,7 @@ import {
   upsertRiderProfileConfig,
 } from '../../services/api/riderProfileConfigApi';
 import OfflineBanner from '../../components/common/OfflineBanner';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import StatusBanner from '../../components/events/StatusBanner';
 import RiderProfileRenderer from '../../components/riderProfile/RiderProfileRenderer';
 import {
@@ -851,10 +851,11 @@ export default function RiderProfileDefinitionsScreen({ onClose }: RiderProfileD
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader
-        title="Rider profile definitions"
+      <ScreenHeader
+        title="Rider profiles"
         showTourChip
         onBack={onClose}
+        backIcon="home"
         right={!isReadOnlyMobile ? (
           <TouchableOpacity
             accessibilityRole="button"

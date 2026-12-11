@@ -114,9 +114,9 @@ export default function EventRiderCardModal({
               </View>
               <Text style={styles.riderId}>{rider.riderId}</Text>
               {rider.name ? <Text style={styles.name}>{rider.name}</Text> : null}
-              {isExitedTourRider(rider.status) ? (
+              {isExitedTourRider(rider.status) || rider.statusLabel ? (
                 <View style={styles.exitedChip}>
-                  <Text style={styles.exitedChipText}>Exited tour</Text>
+                  <Text style={styles.exitedChipText}>{rider.statusLabel ?? 'Exited tour'}</Text>
                 </View>
               ) : null}
             </View>

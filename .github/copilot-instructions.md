@@ -70,6 +70,32 @@ These instructions are general for our interaction and MUST BE STRICTLY FOLLOWED
 - Follow best practices for AWS Amplify integration and usage. 
 - Ensure accessibility standards are met for both mobile and web applications.  
 
+## UI layout and navigation rules
+
+- **One header for every screen.** Use `ScreenHeader` from `src/components/common/ScreenHeader.tsx`. Don't build a screen's own header bar, and don't add white or plain headers. Home is the only exception, because it carries the org name, notification bell and account menu.
+- **Header buttons.**
+  - Right-side actions use `HeaderIconButton` (refresh, mark read and similar) or `HeaderTextButton` (one main action such as "Send").
+  - Use `showTourChip` on screens that work on the selected tour.
+  - Keep the subtitle to one short line; put longer descriptions in the screen body.
+- **How screens open and close:**
+
+  | Kind of screen | How it opens | Header control |
+  |---|---|---|
+  | Module opened from Home or the sidebar | Normal pushed screen | `backIcon="home"`, returning via `goHomeAction()` |
+  | Drill-down, settings or inbox screen | Normal pushed screen | Default back arrow (`goBack()`) |
+  | Short task you finish or cancel | `fullScreenModal` (slides up) | `backIcon="close"`, ✕ on the left |
+
+  Only Change password, Change tour and Upload hotel allocations are modals today. A new modal must meet the same "short task" test.
+- **New modules go in `src/navigation/modules.ts` only.** Put them in the right section: Operations, Tour setup, People or Notifications. Home tiles and the desktop sidebar both come from this list, so never hard-code tiles or menu items. Keep the visibility rule in line with the route's permission check in `AppNavigator.tsx`.
+- **Keep Home compact.** Don't change tile size or spacing per screen.
+  - Tile titles should fit in 2 short lines (about 20 characters).
+  - Don't add a section that holds a single tile.
+  - Show tour-status restrictions as disabled tiles (via `tourFeature`), not hidden ones.
+- **One job per screen.** Put setup and definitions (master data) under Tour setup, and day-to-day work under Operations. Hotels is the model: Hotel definitions in Tour setup, room allocation in Hotels. Don't merge the user-management or notification-admin screens.
+- **Use shared styles.** Take colours from `COLORS`, header sizes from `headerMetrics.ts`, and the desktop breakpoint from `DESKTOP_MIN_WIDTH`.
+- **Keep the record current.** When a screen is added or changes kind, update the table in `docs/design/architecture.md` § Screen layout and navigation, and the user guide's names.
+- **Complex Input Screens** should be designed with Web first approach with Mobile design as fallback.
+
 ### Additional Guidelines
 - Use functional components and React Hooks in React Native.
 - Ensure code is modular and reusable. 

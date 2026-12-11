@@ -1,6 +1,6 @@
 # Using the Tour Management app
 
-_Last updated: 2026-10-01_
+_Last updated: 2026-12-11_
 
 This guide is for organizers and staff using the app during a tour. Your organizer decides which role and tours you can access. If a tile or action is missing, ask an Administrator to check your role and assignment.
 
@@ -25,7 +25,7 @@ flowchart LR
 
 ## Choose your work from Home
 
-Home shows only the tasks available to you: **Ride Day**, **Events**, **Hotels & Baggage**, and, for organizers, items under **Administration**. If there is only one available task, the app may open it directly. On a wide browser screen, the same tasks appear in the side menu. Use the account menu to change password, check synchronization status or sign out. The notification bell opens your inbox.
+Home shows only the tasks available to you, as compact tiles grouped under **Operations** (**Ride Day**, **Events**, **Applicants**, **Hotels**) and, for organizers, **Tour setup**, **People** and **Notifications**. If there is only one available task, the app may open it directly. On a wide browser screen, the same tasks appear in the side menu. Use the account menu to change password, check synchronization status or sign out. The notification bell opens your inbox. Every screen has the same blue title bar: the Home icon returns to Home, the back arrow returns to the previous screen, and short tasks (change password, change tour, upload hotel allocations) open over the current screen with a ✕ to close them.
 
 > 📸 **Screenshot:** Home tiles for an Administrator
 
@@ -33,21 +33,36 @@ Home shows only the tasks available to you: **Ride Day**, **Events**, **Hotels &
 
 ### Plan tours and rides
 
-Open **Define/Update Tour** to create or update a tour and its dated rides. The tour switch controls whether riders may self check-in as Quit Riding by default. Each ride has locked Start and Finish stages; add, edit, move or remove only the Pit Stops between them. Ride and stage Self check-in controls show the resulting Allowed/Not allowed value. Start also has a Self Not Riding switch, which applies only while the ride is Open. If the editor warns that stored Start/Finish stages are missing, duplicated or misplaced, saving is blocked; ask the backend administrator to correct the ride data. Use **Ride status management** to move a ride through its available states; a closed or historical ride is not open for new check-ins. During today's ride, use **Pit Stop management** in the ride menu to open or close an eligible pit stop.
+Open **Define / Update tour** to create or update a tour and its dated rides. The tour switch controls whether riders may self check-in as Quit Riding by default. Each ride has locked Start and Finish stages; add, edit, move or remove only the Pit Stops between them. Ride and stage Self check-in controls show the resulting Allowed/Not allowed value. Start also has a Self Not Riding switch, which applies only while the ride is Open. If the editor warns that stored Start/Finish stages are missing, duplicated or misplaced, saving is blocked; ask the backend administrator to correct the ride data. **Tour status** is changed with the buttons below the status: **Open registration** (after provisioning), **Make Active**, **Mark Completed**, **Back to Planning** and **Cancel tour**. Each asks for confirmation, and completing or cancelling cannot be undone in the app. Turn on **Show cancelled** to see cancelled tours. While a tour is Open (or provisioned and still in Planning) you can plan rides, events, hotels, staff, files and messages, but check-ins, ride status, pit stops, rider exit and room allocation (upload or manual) wait until it is Active; their buttons are greyed out until then. **Change tour** lists Active and Open tours; turn on **Show all tours** for Planning or Completed ones. While there is an Open tour, you are asked to choose a tour at sign-in unless one is remembered. When no tour is Active or Open, use **Choose tour** on Home.
+
+Use **Ride status** (under **Tour setup**) to move a ride through its available states; a closed or historical ride is not open for new check-ins. During today's ride, use **Pit Stop management** in the ride menu to open or close an eligible pit stop.
 
 ### Manage events, hotels and riders
 
-Use **Event definitions** to set up activities, choose whether registration is required, and configure whether riders may self-serve. Registration is off by default; when off, all riders on the tour count as registered. When registration is enabled, open **Registrations** for an occurrence to search riders and register or unregister them. Changes are online-only and allowed only while the occurrence is planned; afterward the list is read-only. Activity self-service follows the event by default, and can be allowed or disallowed per activity; occurrence settings and per-activity adjustments take precedence. Use **Events** to manage dated occurrences and view their progress. The dashboard shows the registered count and marks riders who are not registered. In **Hotels & Baggage**, maintain hotels, review rooms for a night, adjust a rider's allocation or upload an allocation file. Review all reported file errors if an upload is rejected; no partial allocation should be applied. **Rider exit** records a departure and any applicable baggage disposition. An exited rider remains visible in past progress but cannot be checked in again.
+Use **Event definitions** to set up activities, choose whether registration is required, and configure whether riders may self-serve. Registration is off by default; when off, all riders on the tour count as registered. When registration is enabled, open **Registrations** for an occurrence to search riders and register or unregister them. Changes are online-only and allowed only while the occurrence is planned; afterward the list is read-only. Activity self-service follows the event by default and can be allowed or disallowed per activity. **Not allowed** at any level wins; an occurrence or a per-activity adjustment can switch self-service off but not on. Give each event a start and end date. Use **Events** to manage dated occurrences and view their progress; today's occurrences have **Start**, **Complete** and **Cancel** buttons. The dashboard shows the registered count and marks riders who are not registered. Maintain the tour's hotels in **Hotel definitions** (under **Tour setup**). In **Hotels**, choose a hotel and night to review its rooms, adjust a rider's allocation or upload an allocation file. Review all reported file errors if an upload is rejected; no partial allocation should be applied. **Rider exit** records a departure and any applicable baggage disposition. An exited rider remains visible in past progress but cannot be checked in again.
+
+### Register riders for a tour
+
+1. In **Define / Update tour**, provision the planned tour and check the **ID formats**. They cannot change once the first ID is issued. Choose this tour with **Change tour** → **Show all tours**.
+2. In **Event definitions**, create an event for **Applicants (registration)**. Put the pre-registration activity first, then add the decisions (for example accept, wait-list, reject), the tour-fee step, any add-on or roommate questions, withdrawal and Rider ID allocation.
+3. In the event's **Occurrences**, create one covering the registration period and **Start** it. Then, in **Define / Update tour**, select **Open registration**. Applications are accepted only while the tour is Open.
+4. Open **Applicants** to review applications. Select one or several, choose the decision and confirm. These records cannot be cancelled; correct a decision by choosing a new one.
+5. When fees are paid, mark them, then allocate Rider IDs. Failed items are listed with the reason.
+6. Under **Send reminders → Applicant activity**, tell applicants that a window is open or remind those who have not responded.
+
+**Personal codes** (under **Tour setup**) is where you add or correct riders' personal codes, which their QR codes carry. Use **Missing code only** to find riders without one.
+
+> 📸 **Screenshot:** Applicants screen and personal codes
 
 ### Manage people, files and messages
 
-Under **Administration**, use **New user onboarding** to invite staff, **Enable / Disable user** to control access, **Modify user** to update an account, and **Delete user** only when removal is intended. Use **Tour assignments** to give staff the right tour, event and stage access. **Rider profile definitions** determines which rider details are collected and visible; restricted details are hidden from unauthorized users. **Artifacts** manages tour files and available ride-specific files. **Announce**, **Send reminders** and **Notification Rules** manage outgoing messages. Check the inbox for messages addressed to you.
+Under **People**, use **Onboard user** to invite staff, **Enable / Disable user** to control access, **Modify user** to update an account, and **Delete user** only when removal is intended. Use **Tour assignments** to give staff the right tour, event and stage access. Under **Tour setup**, **Rider profiles** determines which rider details are collected and visible; restricted details are hidden from unauthorized users. **Artifacts** manages tour files and available ride-specific files (view only for a cancelled tour). Under **Notifications**, **Announce**, **Send reminders** and **Notification rules** manage outgoing messages. Check the inbox for messages addressed to you.
 
 > 📸 **Screenshot:** Tour setup, user onboarding and announcements
 
 ## Super User
 
-Use **Ride Day** for progress and permitted check-ins, and **Define/Update Tour** to review tour information without changing it. In **Events**, manage occurrences and scan activities; use **Hotels & Baggage** for hotel allocations and baggage work. You may record **Rider exit**. You cannot edit ride definitions or status, event definitions, user assignments, artifacts or outgoing notification rules and announcements; ask an Administrator for those changes.
+Use **Ride Day** for progress and permitted check-ins, and **Define / Update tour** to review tour information without changing it. In **Events**, manage occurrences and scan activities; use **Applicants** to review applications, record tour fees and allocate Rider IDs; use **Hotel definitions** for the tour's hotels and **Hotels** for room allocations. You may record **Rider exit**. You cannot edit ride definitions or status, event definitions, user assignments, artifacts or outgoing notification rules and announcements; ask an Administrator for those changes.
 
 ## Pit Stop user (PS_1_USER through PS_5_USER)
 

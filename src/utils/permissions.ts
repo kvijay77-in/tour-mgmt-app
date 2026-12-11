@@ -123,8 +123,9 @@ export function canUseAdvancedSettings(role: AppRole | string | null | undefined
 }
 
 /**
- * Tour managers may pick any PLANNING / ACTIVE / COMPLETED tour as their tour
- * context ("Show all tours"); everyone else picks from the active tours.
+ * Tour managers may pick any PLANNING / OPEN / ACTIVE / COMPLETED tour as their tour
+ * context (ACTIVE and OPEN listed by default, the rest under "Show all tours");
+ * everyone else picks from the active tours.
  */
 export function canViewAllTours(role: AppRole | string | null | undefined): boolean {
   return role === UserRole.ADMINISTRATOR || role === UserRole.SUPER_USER;

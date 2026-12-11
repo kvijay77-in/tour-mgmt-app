@@ -34,7 +34,7 @@ import {
 import { ReconciliationResponse } from '../../types/api';
 import { AppStackParamList } from '../../types/navigation';
 import { logger } from '../../utils/logger';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import OfflineBanner from '../../components/common/OfflineBanner';
 import StatusBanner from '../../components/events/StatusBanner';
 
@@ -136,7 +136,7 @@ export default function BaggageReconciliationScreen({ eventId, occurrenceId, nav
   if (notFound) {
     return (
       <View style={styles.container}>
-        <EventScreenHeader title={title} onBack={() => navigation.goBack()} />
+        <ScreenHeader title={title} onBack={() => navigation.goBack()} />
         <View style={styles.centered}>
           <MaterialIcons name="event-busy" size={48} color={COLORS.textSecondary} />
           <Text style={styles.centeredText}>{EVENT_DASHBOARD_MESSAGES.OCCURRENCE_GONE}</Text>
@@ -153,7 +153,7 @@ export default function BaggageReconciliationScreen({ eventId, occurrenceId, nav
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader
+      <ScreenHeader
         title={title}
         subtitle={subtitle}
         onBack={() => navigation.goBack()}

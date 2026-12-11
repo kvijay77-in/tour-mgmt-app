@@ -1,6 +1,6 @@
 # Project structure
 
-_Last updated: 2026-11-19_
+_Last updated: 2026-12-10_
 
 This is a navigational overview of the current repository, not an inventory of every file.
 
@@ -12,22 +12,22 @@ metro.config.js         Expo Metro defaults; excludes deployment-only .env.web.*
 eas.json                EAS build profiles
 samconfig.toml          SAM Dev/Production deployment defaults
 src/
-├── components/         Shared UI (including the Test ribbon), dashboard, events (progress strip, filter dropdown, rider pop-up), artifacts and rider profile
+├── components/         Shared UI (including the Test ribbon), dashboard, events (progress strip, filter dropdown, rider pop-up, definition sub-editors, applicant detail and action dialog), tour (picker, ID format editor), artifacts and rider profile
 ├── config/             App configuration and review routing
 ├── constants/          Colors, roles, stages, layout and ID codes
 ├── context/            Auth, app config, tours, rides, events (including OccurrenceDashboardContext), offline, notifications
 ├── navigation/         Auth/root/app navigators, event occurrence tab navigator and Home module registry
 ├── screens/
-│   ├── admin/          Tours, ride status, users, artifacts, notifications, exit
+│   ├── admin/          Tours, ride status, users, personal codes, artifacts, notifications, exit
 │   ├── auth/           Setup, login and password changes
 │   ├── checkin/        Scanner and check-in log
 │   ├── dashboard/      Ride dashboard and ride information
-│   ├── events/         Events, occurrences, OccurrenceRegistrationsScreen, hotels, baggage and progress
+│   ├── events/         Events, occurrences, ApplicantsScreen, OccurrenceRegistrationsScreen, hotels, baggage and progress
 │   ├── home/           Role-aware module hub
 │   ├── notifications/  Inbox
 │   └── settings/       Sync status and advanced settings
 ├── services/
-│   ├── api/            HTTP client and feature-specific adapters (tourUserApi.ts)
+│   ├── api/            HTTP client and feature-specific adapters (tourUserApi.ts, applicantsApi.ts, adminProfilesApi.ts, idSequenceApi.ts)
 │   ├── auth/           Authentication and offline credential policy
 │   ├── config/         Organizer configuration and local settings
 │   ├── database/       Mobile stores, web adapter and migrations
@@ -37,7 +37,7 @@ src/
 │   ├── riderProfile/   Profile configuration
 │   └── sync/           Outbound check-in and event delivery
 ├── types/              Models and navigation types
-└── utils/              Permissions, validation, domain helpers (including eventRegistrations.ts, eventProgress.ts) and logger
+└── utils/              Permissions, validation, domain helpers (including eventRegistrations.ts, eventProgress.ts, eventEffects.ts, eventWindows.ts, applicantStatus.ts, applicantActions.ts, idFormat.ts, personalCode.ts, occurrenceQuickActions.ts, overrideRequest.ts) and logger
 tools/                  backend-config.mjs (EAS/web backend values), setup-link generator, web.sh (web infra deploy and publish)
 infra/                  SAM hosting template (infra/web.yaml)
 Makefile                web-infra / web-publish targets
@@ -48,4 +48,4 @@ docs/                   Requirements, design, guides, user guide, misc
 
 See [architecture](../design/architecture.md) for responsibilities and the [deployment design](../design/deployment.md) for hosting. `samconfig.toml` supplies SAM deploy defaults for `infra/web.yaml`.
 
-Pure helper tests live under `src/utils/__tests__/` and `src/constants/__tests__/`.
+Pure helper tests live under `src/utils/__tests__/` and `src/constants/__tests__/`; API adapter and store tests under `src/services/*/__tests__/`.

@@ -11,7 +11,7 @@
  */
 
 import { Platform } from 'react-native';
-import { getActiveTours, getTourById } from '../api/tourApi';
+import { getActiveTours, getTourById, listTours } from '../api/tourApi';
 import { listRides } from '../api/rideApi';
 import { getRideRiderDetails, listRiders } from '../api/riderApi';
 import { getDashboardProgress } from '../api/dashboardApi';
@@ -34,7 +34,7 @@ import {
 } from '../database/nameDirectoryStore';
 import { replaceRiderPersonalCodes } from '../database/riderPersonalCodeStore';
 import { datasetKey, getDatasetSyncedAt, getOldestSyncedAt, setDatasetSyncedAt } from '../database/syncMetaStore';
-import { CheckIn, DashboardProgressData, Ride, Rider, RiderDetailsData, Tour } from '../../types/models';
+import { CheckIn, DashboardProgressData, Ride, Rider, RiderDetailsData, Tour, TourStatus } from '../../types/models';
 import { logger } from '../../utils/logger';
 
 const TAG = 'OfflineData';
@@ -144,6 +144,21 @@ export function loadActiveTours(keepTourIds: readonly string[] = []): Promise<Lo
       return cached.length > 0 ? cached : null;
     },
   });
+}
+
+/**
+ * The OPEN tours, offered to tour managers next to the active ones. Listed
+ * online only (not cached): empty when offline or when the list fails.
+ */
+export async function loadOpenTours(): Promise<Tour[]> {
+  if (OFFLINE_CACHE_ENABLED && isApiOfflineMode()) return [];
+  try {
+    const tours = await listTours(TourStatus.OPEN);
+    return tours.filter((tour) => tour.status === TourStatus.OPEN);
+  } catch (error) {
+    logger.warn(TAG, 'Unable to list open tours', error);
+    return [];
+  }
 }
 
 /**

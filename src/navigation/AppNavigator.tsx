@@ -1,6 +1,11 @@
 /**
  * App Navigator — authenticated stack.
  *
+ * Screen layout rule: every screen uses ScreenHeader and is pushed. A module
+ * opened from Home/SideNav shows the Home icon; drill-down screens show back.
+ * Only short tasks (Change password, Change tour, Upload hotel allocations)
+ * and the Ride info card are full-screen modals, closed with ✕.
+ *
  * Phase 1 added CheckIn + admin screens as stack routes (Modal→stack
  * migration). Admin routes are registered conditionally on isAdministrator.
  * Phase 2 adds ChangePassword as a stack route.
@@ -11,7 +16,8 @@
  * See /memories/repo/spa-to-multiscreen-migration-plan.md (Phase 1, Phase 2).
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { createNativeStackNavigator, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppStackParamList } from '../types/navigation';
@@ -21,7 +27,8 @@ import { UserRole } from '../types/models';
 import { DESKTOP_MIN_WIDTH } from '../constants/layout';
 import HomeScreen from '../screens/home/HomeScreen';
 import SideNav from '../components/common/SideNav';
-import { useVisibleModules } from './modules';
+import { goHomeAction, resetToModuleAction, useVisibleModules } from './modules';
+import { isTourFeatureAvailable, TourFeature } from '../utils/tourSelection';
 import RideInfoScreen from '../screens/dashboard/RideInfoScreen';
 import MainTabNavigator from './MainTabNavigator';
 import { RideSessionProvider } from '../context/RideSessionContext';
@@ -36,15 +43,19 @@ import UserEnableDisableScreen from '../screens/admin/UserEnableDisableScreen';
 import UserDeleteScreen from '../screens/admin/UserDeleteScreen';
 import UserModifyScreen from '../screens/admin/UserModifyScreen';
 import TourManagementScreen from '../screens/admin/TourManagementScreen';
+import { rideDayBlockedMessage } from '../services/api/tourWriteGuard';
 import EventsHomeScreen from '../screens/events/EventsHomeScreen';
 import EventDefinitionListScreen from '../screens/events/EventDefinitionListScreen';
 import EventDefinitionEditorScreen from '../screens/events/EventDefinitionEditorScreen';
 import OccurrenceManagementScreen from '../screens/events/OccurrenceManagementScreen';
+import ApplicantsScreen from '../screens/events/ApplicantsScreen';
+import PersonalCodesScreen from '../screens/admin/PersonalCodesScreen';
 import OccurrenceRegistrationsScreen from '../screens/events/OccurrenceRegistrationsScreen';
 import EventOccurrenceTabNavigator from './EventOccurrenceTabNavigator';
 import BaggageReconciliationScreen from '../screens/events/BaggageReconciliationScreen';
 import RiderProgressScreen from '../screens/events/RiderProgressScreen';
 import HotelManagementScreen from '../screens/events/HotelManagementScreen';
+import HotelDefinitionsScreen from '../screens/events/HotelDefinitionsScreen';
 import HotelAllocationUploadScreen from '../screens/events/HotelAllocationUploadScreen';
 import HotelAllocationAdjustScreen from '../screens/events/HotelAllocationAdjustScreen';
 import RiderExitScreen from '../screens/admin/RiderExitScreen';
@@ -60,6 +71,26 @@ import { Permission } from '../types/models';
 import { canUseAdvancedSettings, hasPermission } from '../utils/permissions';
 
 const Stack = createNativeStackNavigator<AppStackParamList>();
+
+/**
+ * Keeps a screen unmounted (so it makes no API calls) while the selected tour
+ * does not allow it, and returns to Home once the screen is in front: after a
+ * tour switch, a status change or a notification tap.
+ */
+function TourFeatureGate({ feature, children }: { feature: TourFeature; children: React.ReactNode }) {
+  const { tour } = useTour();
+  const navigation = useNavigation();
+  const isFocused = useIsFocused();
+  const available = isTourFeatureAvailable(tour, feature);
+
+  useEffect(() => {
+    if (!available && isFocused) {
+      navigation.dispatch(resetToModuleAction({ route: 'Home', params: undefined }));
+    }
+  }, [available, isFocused, navigation]);
+
+  return available ? <>{children}</> : null;
+}
 
 function RideInfoRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'RideInfo'>) {
   return <RideInfoScreen ride={route.params.ride} onClose={() => navigation.goBack()} />;
@@ -82,17 +113,20 @@ function ChangeTourRoute({ navigation }: NativeStackScreenProps<AppStackParamLis
 }
 
 function ArtifactsRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'Artifacts'>) {
-  return <ArtifactsScreen onClose={() => navigation.goBack()} />;
+  return <ArtifactsScreen onClose={() => navigation.dispatch(goHomeAction())} />;
 }
 
 function RideStatusManagementRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'RideStatusManagement'>) {
   const { tour } = useTour();
   if (!tour) return null;
   return (
-    <RideStatusManagementScreen
-      tourId={tour.tourId}
-      onClose={() => navigation.goBack()}
-    />
+    <TourFeatureGate feature="rideStatus">
+      <RideStatusManagementScreen
+        tourId={tour.tourId}
+        blockedMessage={rideDayBlockedMessage(tour.tourId)}
+        onClose={() => navigation.dispatch(goHomeAction())}
+      />
+    </TourFeatureGate>
   );
 }
 
@@ -102,26 +136,26 @@ function UserOnboardingRoute({ navigation }: NativeStackScreenProps<AppStackPara
   // replace (not navigate) so the assignment screen is not stacked on top of the modal
   return (
     <UserOnboardingScreen
-      onClose={() => navigation.goBack()}
+      onClose={() => navigation.dispatch(goHomeAction())}
       onAssignToTour={canAssign ? (userId) => navigation.replace('TourUserAssignment', { userId }) : undefined}
     />
   );
 }
 
 function UserEnableDisableRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'UserEnableDisable'>) {
-  return <UserEnableDisableScreen onClose={() => navigation.goBack()} />;
+  return <UserEnableDisableScreen onClose={() => navigation.dispatch(goHomeAction())} />;
 }
 
 function UserDeleteRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'UserDelete'>) {
-  return <UserDeleteScreen onClose={() => navigation.goBack()} />;
+  return <UserDeleteScreen onClose={() => navigation.dispatch(goHomeAction())} />;
 }
 
 function UserModifyRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'UserModify'>) {
-  return <UserModifyScreen onClose={() => navigation.goBack()} />;
+  return <UserModifyScreen onClose={() => navigation.dispatch(goHomeAction())} />;
 }
 
 function TourManagementRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'TourManagement'>) {
-  return <TourManagementScreen readOnly={route.params.readOnly} onClose={() => navigation.goBack()} />;
+  return <TourManagementScreen readOnly={route.params.readOnly} onClose={() => navigation.dispatch(goHomeAction())} />;
 }
 
 function EventsHomeRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'EventsHome'>) {
@@ -138,6 +172,14 @@ function EventDefinitionEditorRoute({ route, navigation }: NativeStackScreenProp
 
 function OccurrenceManagementRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'OccurrenceManagement'>) {
   return <OccurrenceManagementScreen eventId={route.params.eventId} navigation={navigation} />;
+}
+
+function PersonalCodesRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'PersonalCodes'>) {
+  return <PersonalCodesScreen tourOnly={route.params?.tourOnly} onBack={() => navigation.goBack()} />;
+}
+
+function ApplicantsRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'Applicants'>) {
+  return <ApplicantsScreen notificationTourId={route.params?.tourId} navigation={navigation} />;
 }
 
 function OccurrenceRegistrationsRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'OccurrenceRegistrations'>) {
@@ -186,22 +228,36 @@ function HotelManagementRoute({ navigation }: NativeStackScreenProps<AppStackPar
   return <HotelManagementScreen navigation={navigation} />;
 }
 
+function HotelDefinitionsRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'HotelDefinitions'>) {
+  return <HotelDefinitionsScreen navigation={navigation} />;
+}
+
 function HotelAllocationUploadRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'HotelAllocationUpload'>) {
-  return <HotelAllocationUploadScreen onClose={() => navigation.goBack()} />;
+  return (
+    <TourFeatureGate feature="hotelAllocation">
+      <HotelAllocationUploadScreen onClose={() => navigation.goBack()} />
+    </TourFeatureGate>
+  );
 }
 
 function HotelAllocationAdjustRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'HotelAllocationAdjust'>) {
   return (
-    <HotelAllocationAdjustScreen
-      riderId={route.params.riderId}
-      stayDate={route.params.stayDate}
-      navigation={navigation}
-    />
+    <TourFeatureGate feature="hotelAllocation">
+      <HotelAllocationAdjustScreen
+        riderId={route.params.riderId}
+        stayDate={route.params.stayDate}
+        navigation={navigation}
+      />
+    </TourFeatureGate>
   );
 }
 
 function RiderExitRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'RiderExit'>) {
-  return <RiderExitScreen navigation={navigation} />;
+  return (
+    <TourFeatureGate feature="riderExit">
+      <RiderExitScreen navigation={navigation} />
+    </TourFeatureGate>
+  );
 }
 
 function TourUserAssignmentRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'TourUserAssignment'>) {
@@ -209,7 +265,7 @@ function TourUserAssignmentRoute({ route, navigation }: NativeStackScreenProps<A
 }
 
 function RiderProfileDefinitionsRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'RiderProfileDefinitions'>) {
-  return <RiderProfileDefinitionsScreen onClose={() => navigation.goBack()} />;
+  return <RiderProfileDefinitionsScreen onClose={() => navigation.dispatch(goHomeAction())} />;
 }
 
 function NotificationsRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'Notifications'>) {
@@ -217,15 +273,15 @@ function NotificationsRoute({ navigation }: NativeStackScreenProps<AppStackParam
 }
 
 function NotificationAnnounceRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'NotificationAnnounce'>) {
-  return <NotificationAnnounceScreen onClose={() => navigation.goBack()} />;
+  return <NotificationAnnounceScreen onClose={() => navigation.dispatch(goHomeAction())} />;
 }
 
 function NotificationRulesRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'NotificationRules'>) {
-  return <NotificationRulesScreen onClose={() => navigation.goBack()} />;
+  return <NotificationRulesScreen onClose={() => navigation.dispatch(goHomeAction())} />;
 }
 
 function NotificationRemindersRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'NotificationReminders'>) {
-  return <NotificationRemindersScreen onClose={() => navigation.goBack()} />;
+  return <NotificationRemindersScreen onClose={() => navigation.dispatch(goHomeAction())} />;
 }
 
 function AppStack() {
@@ -242,9 +298,11 @@ function AppStack() {
       <Stack.Screen name="Home" component={HomeScreen} />
       <Stack.Screen name="MainTabs">
         {() => (
-          <RideSessionProvider>
-            <MainTabNavigator />
-          </RideSessionProvider>
+          <TourFeatureGate feature="rideDay">
+            <RideSessionProvider>
+              <MainTabNavigator />
+            </RideSessionProvider>
+          </TourFeatureGate>
         )}
       </Stack.Screen>
       <Stack.Screen
@@ -257,78 +315,38 @@ function AppStack() {
         component={ChangePasswordRoute}
         options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
       />
-      <Stack.Screen
-        name="SyncStatus"
-        component={SyncStatusRoute}
-        options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-      />
-      <Stack.Screen
-        name="Notifications"
-        component={NotificationsRoute}
-        options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-      />
+      <Stack.Screen name="SyncStatus" component={SyncStatusRoute} />
+      <Stack.Screen name="Notifications" component={NotificationsRoute} />
       <Stack.Screen
         name="ChangeTour"
         component={ChangeTourRoute}
         options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
       />
       {canUseAdvancedSettings(user?.userRole) && (
-        <Stack.Screen
-          name="AdvancedSettings"
-          component={AdvancedSettingsRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="AdvancedSettings" component={AdvancedSettingsRoute} />
       )}
 
       {isAdministrator && (
-        <Stack.Screen
-          name="Artifacts"
-          component={ArtifactsRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="Artifacts" component={ArtifactsRoute} />
       )}
       
       {isAdministrator && (
-        <Stack.Screen
-          name="RideStatusManagement"
-          component={RideStatusManagementRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="RideStatusManagement" component={RideStatusManagementRoute} />
       )}
       {isAdministrator && (
-        <Stack.Screen
-          name="UserOnboarding"
-          component={UserOnboardingRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="UserOnboarding" component={UserOnboardingRoute} />
       )}
       {isAdministrator && (
-        <Stack.Screen
-          name="UserEnableDisable"
-          component={UserEnableDisableRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="UserEnableDisable" component={UserEnableDisableRoute} />
       )}
       {isAdministrator && (
-        <Stack.Screen
-          name="UserDelete"
-          component={UserDeleteRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="UserDelete" component={UserDeleteRoute} />
       )}
       {isAdministrator && (
-        <Stack.Screen
-          name="UserModify"
-          component={UserModifyRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="UserModify" component={UserModifyRoute} />
       )}
       {canManageTours && (
-        <Stack.Screen
-          name="TourManagement"
-          component={TourManagementRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="TourManagement" component={TourManagementRoute} />
       )}
       {canViewEvents && <Stack.Screen name="EventsHome" component={EventsHomeRoute} />}
       {can(Permission.MANAGE_EVENTS) && (
@@ -339,6 +357,12 @@ function AppStack() {
       )}
       {can(Permission.MANAGE_EVENT_OCCURRENCES) && (
         <Stack.Screen name="OccurrenceManagement" component={OccurrenceManagementRoute} />
+      )}
+      {can(Permission.MANAGE_PERSONAL_CODES) && (
+        <Stack.Screen name="PersonalCodes" component={PersonalCodesRoute} />
+      )}
+      {can(Permission.MANAGE_APPLICANTS) && (
+        <Stack.Screen name="Applicants" component={ApplicantsRoute} />
       )}
       {can(Permission.MANAGE_EVENT_REGISTRATIONS) && (
         <Stack.Screen name="OccurrenceRegistrations" component={OccurrenceRegistrationsRoute} />
@@ -352,6 +376,9 @@ function AppStack() {
       <Stack.Screen name="RiderProgress" component={RiderProgressRoute} />
       {can(Permission.MANAGE_HOTEL_ALLOCATIONS) && (
         <Stack.Screen name="HotelManagement" component={HotelManagementRoute} />
+      )}
+      {can(Permission.MANAGE_HOTEL_ALLOCATIONS) && (
+        <Stack.Screen name="HotelDefinitions" component={HotelDefinitionsRoute} />
       )}
       {can(Permission.MANAGE_HOTEL_ALLOCATIONS) && (
         <Stack.Screen
@@ -368,32 +395,16 @@ function AppStack() {
         <Stack.Screen name="TourUserAssignment" component={TourUserAssignmentRoute} />
       )}
       {can(Permission.RIDER_PROFILE_DEFINITION_MANAGE) && (
-        <Stack.Screen
-          name="RiderProfileDefinitions"
-          component={RiderProfileDefinitionsRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="RiderProfileDefinitions" component={RiderProfileDefinitionsRoute} />
       )}
       {can(Permission.NOTIFICATION_MANAGE) && (
-        <Stack.Screen
-          name="NotificationAnnounce"
-          component={NotificationAnnounceRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="NotificationAnnounce" component={NotificationAnnounceRoute} />
       )}
       {can(Permission.NOTIFICATION_MANAGE) && (
-        <Stack.Screen
-          name="NotificationRules"
-          component={NotificationRulesRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="NotificationRules" component={NotificationRulesRoute} />
       )}
       {can(Permission.NOTIFICATION_MANAGE) && (
-        <Stack.Screen
-          name="NotificationReminders"
-          component={NotificationRemindersRoute}
-          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-        />
+        <Stack.Screen name="NotificationReminders" component={NotificationRemindersRoute} />
       )}
     </Stack.Navigator>
   );

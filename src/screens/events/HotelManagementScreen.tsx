@@ -1,8 +1,9 @@
 /**
- * Hotels & Baggage module (MANAGE_HOTEL_ALLOCATIONS, responsive, online-only):
- * hotel master list + create/edit, room-wise stays per hotel and night
- * (by-hotel GET, server-sorted) with entry to the manual adjustment screen,
- * and the "Upload allocations" CSV action.
+ * Hotels module — room allocation (MANAGE_HOTEL_ALLOCATIONS, responsive,
+ * online-only): pick a hotel and night to see room-wise stays (by-hotel GET,
+ * server-sorted), enter the manual adjustment screen, or run the "Upload
+ * allocations" CSV action. Hotels themselves are defined on the Hotel
+ * definitions screen (Tour setup).
  *
  * See docs/Event-Engine-Design.md § HotelManagementScreen.
  */
@@ -15,7 +16,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -23,24 +23,22 @@ import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS } from '../../constants/colors';
 import { EventMessageKind, HOTEL_MESSAGES } from '../../constants/eventMessages';
-import { DESKTOP_MIN_WIDTH } from '../../constants/layout';
 import { useNameDirectory } from '../../context/NameDirectoryContext';
 import { useOffline } from '../../context/OfflineContext';
 import { useTour } from '../../context/TourContext';
-import { navigateToModuleAction, useVisibleModules } from '../../navigation/modules';
+import { goHomeAction, useVisibleModules } from '../../navigation/modules';
 import { describeUnexpectedEventError } from '../../services/api/eventsApi';
-import { createHotel, listHotels, listStaysByHotel, updateHotel } from '../../services/api/hotelsApi';
-import { UpdateHotelRequest } from '../../types/api';
-import { Hotel, RoomAllocation } from '../../types/models';
+import { listHotels, listStaysByHotel } from '../../services/api/hotelsApi';
+import { Hotel, RoomAllocation, TourStatus } from '../../types/models';
 import { AppStackParamList } from '../../types/navigation';
 import { isValidDateString, toLocalDateString } from '../../utils/eventActivity';
 import { logger } from '../../utils/logger';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import { isTourFeatureAvailable } from '../../utils/tourSelection';
+import ScreenHeader, { HeaderIconButton } from '../../components/common/ScreenHeader';
 import StatusBanner from '../../components/events/StatusBanner';
 
 const TAG = 'HotelManagementScreen';
 const TOAST_DURATION_MS = 4000;
-const HOTEL_ID_PATTERN = /^HTL-[A-Z]{3}-\d{2}$/;
 
 interface HotelManagementScreenProps {
   navigation: NativeStackNavigationProp<AppStackParamList, 'HotelManagement'>;
@@ -48,39 +46,10 @@ interface HotelManagementScreenProps {
 
 type Banner = { kind: EventMessageKind; message: string };
 
-interface HotelForm {
-  hotelId: string;
-  name: string;
-  city: string;
-  address: string;
-  contact: string;
-  notes: string;
-}
-
-interface HotelEditor {
-  original: Hotel | null;
-  form: HotelForm;
-}
-
-type HotelFormErrors = Partial<Record<keyof HotelForm | 'form', string>>;
-
 interface RoomGroup {
   roomNo: string;
   roomCapacity: number;
   stays: RoomAllocation[];
-}
-
-const EMPTY_FORM: HotelForm = { hotelId: '', name: '', city: '', address: '', contact: '', notes: '' };
-
-function toForm(hotel: Hotel): HotelForm {
-  return {
-    hotelId: hotel.hotelId,
-    name: hotel.name ?? '',
-    city: hotel.city ?? '',
-    address: hotel.address ?? '',
-    contact: hotel.contact ?? '',
-    notes: hotel.notes ?? '',
-  };
 }
 
 function sortHotels(hotels: Hotel[]): Hotel[] {
@@ -104,18 +73,7 @@ function groupByRoom(stays: RoomAllocation[]): RoomGroup[] {
   return groups;
 }
 
-function validateHotelForm(form: HotelForm, isCreate: boolean): HotelFormErrors {
-  const errors: HotelFormErrors = {};
-  if (isCreate && !HOTEL_ID_PATTERN.test(form.hotelId.trim())) errors.hotelId = HOTEL_MESSAGES.HOTEL_ID_FORMAT;
-  if (!form.name.trim()) errors.name = HOTEL_MESSAGES.HOTEL_NAME_REQUIRED;
-  if (!form.city.trim()) errors.city = HOTEL_MESSAGES.CITY_REQUIRED;
-  if (!form.address.trim()) errors.address = HOTEL_MESSAGES.ADDRESS_REQUIRED;
-  return errors;
-}
-
 export default function HotelManagementScreen({ navigation }: HotelManagementScreenProps) {
-  const { width } = useWindowDimensions();
-  const isDesktop = width >= DESKTOP_MIN_WIDTH;
   const { tour } = useTour();
   const { isOffline } = useOffline();
   const { hasHome } = useVisibleModules();
@@ -126,10 +84,6 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
   const [isLoading, setIsLoading] = useState(true);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-
-  const [editor, setEditor] = useState<HotelEditor | null>(null);
-  const [editorErrors, setEditorErrors] = useState<HotelFormErrors>({});
-  const [isSaving, setIsSaving] = useState(false);
 
   const [selectedHotelId, setSelectedHotelId] = useState<string | null>(null);
   const [stayDate, setStayDate] = useState(toLocalDateString());
@@ -142,6 +96,9 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
   const [riderInputError, setRiderInputError] = useState<string | null>(null);
 
   const actionsDisabled = isOffline;
+  const allocationDisabled = actionsDisabled || !isTourFeatureAvailable(tour, 'hotelAllocation');
+  // A completed tour keeps the night picker, to look back at its rooms.
+  const nightDisabled = actionsDisabled || (allocationDisabled && tour?.status !== TourStatus.COMPLETED);
   const selectedHotel = hotels.find((hotel) => hotel.hotelId === selectedHotelId) ?? null;
   const validStayDate = isValidDateString(stayDate);
 
@@ -219,78 +176,7 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
     }, [loadStays]),
   );
 
-  const goHome = () => navigation.dispatch(navigateToModuleAction({ route: 'Home', params: undefined }));
-
-  // ---- Hotel editor ------------------------------------------------------
-
-  const openEditor = (hotel: Hotel | null) => {
-    setEditor({ original: hotel, form: hotel ? toForm(hotel) : { ...EMPTY_FORM } });
-    setEditorErrors({});
-  };
-
-  const updateForm = (patch: Partial<HotelForm>) => {
-    setEditor((current) => (current ? { ...current, form: { ...current.form, ...patch } } : current));
-  };
-
-  const saveHotel = async () => {
-    if (!editor || !tourId) return;
-    const isCreate = !editor.original;
-    const { form } = editor;
-    const errors = validateHotelForm(form, isCreate);
-    setEditorErrors(errors);
-    if (Object.keys(errors).length > 0) return;
-
-    setIsSaving(true);
-    try {
-      if (isCreate) {
-        const contact = form.contact.trim();
-        const notes = form.notes.trim();
-        const outcome = await createHotel(tourId, {
-          hotelId: form.hotelId.trim(),
-          name: form.name.trim(),
-          city: form.city.trim(),
-          address: form.address.trim(),
-          ...(contact ? { contact } : {}),
-          ...(notes ? { notes } : {}),
-        });
-        if (outcome.kind === 'error') {
-          if (outcome.error.code === 'HOTEL_ALREADY_EXISTS') setEditorErrors({ hotelId: outcome.error.message });
-          else setEditorErrors({ form: outcome.error.message });
-          return;
-        }
-        setHotels((current) => sortHotels([...current, outcome.data]));
-        setSelectedHotelId(outcome.data.hotelId);
-        setEditor(null);
-        setToast(`Hotel ${outcome.data.name} created.`);
-        return;
-      }
-
-      const original = toForm(editor.original!);
-      const body: UpdateHotelRequest = {};
-      (['name', 'city', 'address', 'contact', 'notes'] as const).forEach((field) => {
-        const value = form[field].trim();
-        if (value !== original[field].trim()) body[field] = value;
-      });
-      if (Object.keys(body).length === 0) {
-        setEditor(null);
-        return;
-      }
-      const outcome = await updateHotel(tourId, editor.original!.hotelId, body);
-      if (outcome.kind === 'error') {
-        setEditorErrors({ form: outcome.error.message });
-        if (outcome.error.code === 'HOTEL_NOT_FOUND') void loadHotels();
-        return;
-      }
-      setHotels((current) => sortHotels(current.map((hotel) => (hotel.hotelId === outcome.data.hotelId ? outcome.data : hotel))));
-      setEditor(null);
-      setToast(`Hotel ${outcome.data.name} updated.`);
-    } catch (err) {
-      logger.error(TAG, 'Saving hotel failed', err);
-      setEditorErrors({ form: describeUnexpectedEventError(err) });
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const goHome = () => navigation.dispatch(goHomeAction());
 
   // ---- Allocate a rider --------------------------------------------------
 
@@ -313,111 +199,28 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
 
   // ---- Rendering ---------------------------------------------------------
 
-  const renderField = (
-    field: keyof HotelForm,
-    label: string,
-    options: { editable?: boolean; multiline?: boolean; placeholder?: string } = {},
-  ) => {
-    if (!editor) return null;
-    const editable = options.editable ?? true;
-    const error = editorErrors[field];
-    return (
-      <View style={styles.field}>
-        <Text style={styles.label}>{label}</Text>
-        <TextInput
-          accessibilityLabel={label}
-          autoCapitalize={field === 'hotelId' ? 'characters' : 'sentences'}
-          editable={editable && !isSaving && !actionsDisabled}
-          multiline={options.multiline}
-          onChangeText={(value) => updateForm({ [field]: value })}
-          placeholder={options.placeholder}
-          placeholderTextColor={COLORS.textDisabled}
-          style={[styles.input, options.multiline && styles.inputMultiline, error ? styles.inputError : null, !editable && styles.inputReadOnly]}
-          value={editor.form[field]}
-        />
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-      </View>
-    );
-  };
-
-  const renderEditor = () => {
-    if (!editor) return null;
-    const isCreate = !editor.original;
-    const disabled = isSaving || actionsDisabled;
-    return (
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>{isCreate ? 'New hotel' : `Edit ${editor.original!.name}`}</Text>
-        {editorErrors.form ? <StatusBanner kind="error" message={editorErrors.form} /> : null}
-        {renderField('hotelId', 'Hotel ID', { editable: isCreate, placeholder: 'HTL-MDU-01' })}
-        {renderField('name', 'Name')}
-        {renderField('city', 'City')}
-        {renderField('address', 'Address', { multiline: true })}
-        {renderField('contact', 'Contact (optional)')}
-        {renderField('notes', 'Notes (optional)', { multiline: true })}
-        <View style={styles.panelActions}>
-          <TouchableOpacity accessibilityRole="button" disabled={isSaving} onPress={() => setEditor(null)} style={styles.secondaryButton}>
-            <Text style={styles.secondaryButtonText}>Cancel</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            disabled={disabled}
-            onPress={() => void saveHotel()}
-            style={[styles.primaryButton, disabled && styles.disabled]}
-          >
-            {isSaving ? <ActivityIndicator color={COLORS.white} size="small" /> : <Text style={styles.primaryButtonText}>{isCreate ? 'Create' : 'Save'}</Text>}
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  };
-
-  const renderHotelList = () => (
-    <View style={styles.column}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Hotels ({hotels.length})</Text>
-        <TouchableOpacity
-          accessibilityRole="button"
-          disabled={actionsDisabled || Boolean(editor)}
-          onPress={() => openEditor(null)}
-          style={[styles.toolbarButton, (actionsDisabled || Boolean(editor)) && styles.disabled]}
-        >
-          <MaterialIcons name="add" size={18} color={COLORS.primary} />
-          <Text style={styles.toolbarButtonText}>New hotel</Text>
-        </TouchableOpacity>
-      </View>
-      {editor && !editor.original ? renderEditor() : null}
-      {!isLoading && hotels.length === 0 && !isOffline ? <Text style={styles.empty}>{HOTEL_MESSAGES.NO_HOTELS}</Text> : null}
-      {hotels.map((hotel) => {
-        const selected = hotel.hotelId === selectedHotelId;
-        const isEditing = editor?.original?.hotelId === hotel.hotelId;
-        return (
-          <View key={hotel.hotelId} style={[styles.hotelCard, selected && styles.hotelCardSelected]}>
+  const renderHotelPicker = () => (
+    <View style={styles.pickerWrap}>
+      <Text style={styles.label}>Hotel</Text>
+      <View style={styles.chipRow}>
+        {hotels.map((hotel) => {
+          const selected = hotel.hotelId === selectedHotelId;
+          return (
             <TouchableOpacity
               accessibilityLabel={`Show rooms at ${hotel.name}`}
               accessibilityRole="button"
               accessibilityState={{ selected }}
+              key={hotel.hotelId}
               onPress={() => setSelectedHotelId(hotel.hotelId)}
-              style={styles.hotelInfo}
+              style={[styles.chip, selected && styles.chipSelected]}
             >
-              <Text style={styles.hotelName}>{hotel.name}</Text>
-              <Text style={styles.metaText}>{hotel.city} · {hotel.hotelId}</Text>
-              {hotel.address ? <Text style={styles.metaText}>{hotel.address}</Text> : null}
-              {hotel.contact ? <Text style={styles.metaText}>{hotel.contact}</Text> : null}
-              {hotel.notes ? <Text style={styles.noteText}>{hotel.notes}</Text> : null}
+              <Text style={[styles.chipText, selected && styles.chipTextSelected]} numberOfLines={1}>
+                {hotel.name} · {hotel.city}
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              accessibilityLabel={`Edit ${hotel.name}`}
-              accessibilityRole="button"
-              disabled={actionsDisabled || (Boolean(editor) && !isEditing)}
-              onPress={() => (isEditing ? setEditor(null) : openEditor(hotel))}
-              style={[styles.iconButton, (actionsDisabled || (Boolean(editor) && !isEditing)) && styles.disabled]}
-            >
-              <MaterialIcons name="edit" size={20} color={COLORS.primary} />
-            </TouchableOpacity>
-            {isEditing ? <View style={styles.inlineEditor}>{renderEditor()}</View> : null}
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
     </View>
   );
 
@@ -431,11 +234,11 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
             <Text style={styles.label}>Night (YYYY-MM-DD)</Text>
             <TextInput
               accessibilityLabel="Stay date"
-              editable={!actionsDisabled}
+              editable={!nightDisabled}
               onChangeText={setStayDate}
               placeholder="2026-02-12"
               placeholderTextColor={COLORS.textDisabled}
-              style={[styles.input, !validStayDate && styles.inputError]}
+              style={[styles.input, !validStayDate && styles.inputError, nightDisabled && styles.disabled]}
               value={stayDate}
             />
             {!validStayDate ? <Text style={styles.errorText}>Enter a valid date as YYYY-MM-DD.</Text> : null}
@@ -446,7 +249,7 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
               <TextInput
                 accessibilityLabel="Rider ID to allocate"
                 autoCapitalize="characters"
-                editable={!actionsDisabled}
+                editable={!allocationDisabled}
                 onChangeText={(value) => {
                   setRiderInput(value);
                   setRiderInputError(null);
@@ -454,14 +257,14 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
                 onSubmitEditing={allocateRider}
                 placeholder="R57"
                 placeholderTextColor={COLORS.textDisabled}
-                style={[styles.input, styles.flexInput, riderInputError ? styles.inputError : null]}
+                style={[styles.input, styles.flexInput, riderInputError ? styles.inputError : null, allocationDisabled && styles.disabled]}
                 value={riderInput}
               />
               <TouchableOpacity
                 accessibilityRole="button"
-                disabled={actionsDisabled || !validStayDate || !riderInput.trim()}
+                disabled={allocationDisabled || !validStayDate || !riderInput.trim()}
                 onPress={allocateRider}
-                style={[styles.smallButton, (actionsDisabled || !validStayDate || !riderInput.trim()) && styles.disabled]}
+                style={[styles.smallButton, (allocationDisabled || !validStayDate || !riderInput.trim()) && styles.disabled]}
               >
                 <Text style={styles.smallButtonText}>Allocate…</Text>
               </TouchableOpacity>
@@ -485,7 +288,7 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
               <TouchableOpacity
                 accessibilityLabel={`Adjust allocation for ${getRiderDisplayName(stay.riderId).name} ${stay.riderId}`}
                 accessibilityRole="button"
-                disabled={actionsDisabled}
+                disabled={allocationDisabled}
                 key={stay.riderId}
                 onPress={() => openAdjust(stay.riderId)}
                 style={styles.stayRow}
@@ -497,7 +300,7 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
                   ) : null}
                 </View>
                 {stay.source ? <Text style={styles.sourceBadge}>{stay.source === 'UPLOAD' ? 'Upload' : 'Manual'}</Text> : null}
-                <MaterialIcons name="chevron-right" size={22} color={COLORS.textSecondary} />
+                <MaterialIcons name="chevron-right" size={22} color={allocationDisabled ? COLORS.textDisabled : COLORS.textSecondary} />
               </TouchableOpacity>
             ))}
           </View>
@@ -508,24 +311,21 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader
-        title="Hotels & Baggage"
+      <ScreenHeader
+        title="Hotels"
         showTourChip
         onBack={hasHome ? goHome : undefined}
         backIcon="home"
         right={(
-          <TouchableOpacity
+          <HeaderIconButton
+            icon="refresh"
             accessibilityLabel="Refresh"
-            accessibilityRole="button"
             disabled={actionsDisabled}
             onPress={() => {
               void loadHotels();
               void loadStays();
             }}
-            style={styles.headerButton}
-          >
-            <MaterialIcons name="refresh" size={24} color={COLORS.white} />
-          </TouchableOpacity>
+          />
         )}
       />
 
@@ -542,12 +342,16 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
           />
         ) : null}
 
+        {tour && !isTourFeatureAvailable(tour, 'hotelAllocation') ? (
+          <StatusBanner kind="info" message="Room allocation and allocation upload are available only while the tour is active." />
+        ) : null}
+
         <View style={styles.toolbar}>
           <TouchableOpacity
             accessibilityRole="button"
-            disabled={actionsDisabled || !tourId}
+            disabled={allocationDisabled || !tourId}
             onPress={() => navigation.navigate('HotelAllocationUpload')}
-            style={[styles.toolbarButton, (actionsDisabled || !tourId) && styles.disabled]}
+            style={[styles.toolbarButton, (allocationDisabled || !tourId) && styles.disabled]}
           >
             <MaterialIcons name="upload-file" size={18} color={COLORS.primary} />
             <Text style={styles.toolbarButtonText}>Upload allocations</Text>
@@ -557,10 +361,14 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
         {isLoading ? (
           <ActivityIndicator color={COLORS.primary} style={styles.loader} />
         ) : (
-          <View style={[styles.layout, isDesktop && styles.layoutDesktop]}>
-            {renderHotelList()}
-            {renderRooms()}
-          </View>
+          <>
+            {hotels.length === 0 && !isOffline && tourId ? (
+              <Text style={styles.empty}>{HOTEL_MESSAGES.NO_HOTELS_FOR_ALLOCATION}</Text>
+            ) : (
+              renderHotelPicker()
+            )}
+            {selectedHotel ? renderRooms() : null}
+          </>
         )}
       </ScrollView>
     </View>
@@ -569,7 +377,6 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
 
 const styles = StyleSheet.create({
   container: { backgroundColor: COLORS.background, flex: 1 },
-  headerButton: { padding: 4 },
   content: { alignSelf: 'center', maxWidth: 1100, padding: 16, paddingBottom: 32, width: '100%' },
   loader: { marginVertical: 24 },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
@@ -585,41 +392,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   toolbarButtonText: { color: COLORS.primary, fontSize: 14, fontWeight: '600' },
-  layout: { gap: 16 },
-  layoutDesktop: { alignItems: 'flex-start', flexDirection: 'row' },
   column: { flex: 1, gap: 10, minWidth: 0 },
-  sectionHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   sectionTitle: { color: COLORS.textSecondary, fontSize: 13, fontWeight: '700', textTransform: 'uppercase' },
   empty: { color: COLORS.textSecondary, paddingVertical: 16, textAlign: 'center' },
-  hotelCard: {
-    backgroundColor: COLORS.surface,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    borderWidth: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    padding: 12,
-  },
-  hotelCardSelected: { borderColor: COLORS.primary, borderWidth: 2 },
-  hotelInfo: { flex: 1, gap: 2, minWidth: 0 },
-  hotelName: { color: COLORS.textPrimary, fontSize: 16, fontWeight: '700' },
   metaText: { color: COLORS.textSecondary, fontSize: 12 },
-  noteText: { color: COLORS.textSecondary, fontSize: 12, fontStyle: 'italic' },
-  iconButton: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
-  inlineEditor: { marginTop: 10, width: '100%' },
-  panel: {
-    backgroundColor: COLORS.surface,
-    borderColor: COLORS.primary,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-  },
-  panelTitle: { color: COLORS.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 6 },
-  panelActions: { flexDirection: 'row', gap: 12, justifyContent: 'flex-end', marginTop: 12 },
   formRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   formCell: { flexBasis: 200, flexGrow: 1 },
   inlineRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-  field: { marginTop: 8 },
   label: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '600', marginBottom: 6 },
   input: {
     backgroundColor: COLORS.surface,
@@ -633,9 +412,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   flexInput: { flex: 1 },
-  inputMultiline: { minHeight: 64, textAlignVertical: 'top' },
   inputError: { borderColor: COLORS.danger },
-  inputReadOnly: { backgroundColor: COLORS.gray[100], color: COLORS.textSecondary },
   errorText: { color: COLORS.danger, fontSize: 12, marginTop: 4 },
   roomCard: {
     backgroundColor: COLORS.surface,
@@ -675,17 +452,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   smallButtonText: { color: COLORS.primary, fontSize: 13, fontWeight: '600' },
-  secondaryButton: { justifyContent: 'center', minHeight: 44, paddingHorizontal: 14 },
-  secondaryButtonText: { color: COLORS.textSecondary, fontSize: 14, fontWeight: '600' },
-  primaryButton: {
-    alignItems: 'center',
-    backgroundColor: COLORS.primary,
-    borderRadius: 6,
-    justifyContent: 'center',
-    minHeight: 44,
-    minWidth: 110,
-    paddingHorizontal: 16,
-  },
-  primaryButtonText: { color: COLORS.white, fontSize: 14, fontWeight: '700' },
   disabled: { opacity: 0.45 },
+  pickerWrap: { marginBottom: 12 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    borderWidth: 1,
+    maxWidth: '100%',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  chipSelected: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  chipText: { color: COLORS.textPrimary, fontSize: 13, fontWeight: '600' },
+  chipTextSelected: { color: COLORS.white },
 });

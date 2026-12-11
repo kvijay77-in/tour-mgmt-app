@@ -3,13 +3,15 @@
  * sign-in. Shared by the forced selection after sign-in (TourSelectionScreen)
  * and "Change tour" in the account menus (ChangeTourScreen).
  *
- * Tour managers (ADMINISTRATOR / SUPER_USER) get a "Show all tours" toggle
- * listing PLANNING / ACTIVE / COMPLETED tours; a non-active tour is read-only.
+ * Tour managers (ADMINISTRATOR / SUPER_USER) see ACTIVE and OPEN tours, and a
+ * "Show all tours" toggle adding PLANNING and COMPLETED ones. The backend
+ * returns PLANNING tours to Administrators only; cancelled tours are never
+ * listed.
  *
  * See docs/design/tour-setup.md § Tour context.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -23,18 +25,20 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { Tour, TourStatus } from '../../types/models';
 import { listTours } from '../../services/api/tourApi';
+import { loadOpenTours } from '../../services/offline/offlineDataService';
 import { isNetworkError } from '../../services/api/apiClient';
 import type { TourPreference } from '../../services/config/tourPreferenceService';
 import type { TourRememberChoice } from '../../context/TourContext';
-import { isSelectableTour, isTourReadOnly } from '../../utils/tourSelection';
+import { isPreparationTour, isSelectableTour, isTourReadOnly } from '../../utils/tourSelection';
 import { logger } from '../../utils/logger';
 
 const TAG = 'TourPicker';
 
 const STATUS_ORDER: Record<string, number> = {
   [TourStatus.ACTIVE]: 0,
-  [TourStatus.PLANNING]: 1,
-  [TourStatus.COMPLETED]: 2,
+  [TourStatus.OPEN]: 1,
+  [TourStatus.PLANNING]: 2,
+  [TourStatus.COMPLETED]: 3,
 };
 
 function sortTours(tours: Tour[]): Tour[] {
@@ -52,9 +56,9 @@ export interface TourPickerProps {
   /** Active tours (always listed) */
   activeTours: Tour[];
   /** The current tour context, preselected */
-  currentTourId: string | null;
+  currentTour: Tour | null;
   preference: TourPreference;
-  /** Tour managers may list every PLANNING / ACTIVE / COMPLETED tour */
+  /** Tour managers also see OPEN tours and may list PLANNING / COMPLETED ones */
   canViewAllTours: boolean;
   confirmLabel: string;
   /** Safe-area bottom inset for the confirm bar */
@@ -70,13 +74,16 @@ interface RememberOption {
 
 export default function TourPicker({
   activeTours,
-  currentTourId,
+  currentTour,
   preference,
   canViewAllTours,
   confirmLabel,
   bottomInset = 0,
   onConfirm,
 }: TourPickerProps) {
+  const currentTourId = currentTour?.tourId ?? null;
+  const [openTours, setOpenTours] = useState<Tour[]>([]);
+  const [isLoadingOpen, setIsLoadingOpen] = useState(canViewAllTours);
   const [showAll, setShowAll] = useState(false);
   const [allTours, setAllTours] = useState<Tour[] | null>(null);
   const [isLoadingAll, setIsLoadingAll] = useState(false);
@@ -92,14 +99,33 @@ export default function TourPicker({
     preference.mode === 'DEFAULT' ? 'KEEP_DEFAULT' : preference.mode,
   );
 
-  const listedTours = useMemo(() => {
-    if (!showAll || !allTours) return sortTours(activeTours);
-    const byId = new Map<string, Tour>();
-    for (const tour of [...activeTours, ...allTours.filter(isSelectableTour)]) byId.set(tour.tourId, tour);
-    return sortTours([...byId.values()]);
-  }, [showAll, allTours, activeTours]);
+  useEffect(() => {
+    if (!canViewAllTours) return undefined;
+    let isMounted = true;
+    void loadOpenTours().then((tours) => {
+      if (!isMounted) return;
+      setOpenTours(tours);
+      setIsLoadingOpen(false);
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [canViewAllTours]);
 
-  const knownTours = useMemo(() => [...activeTours, ...(allTours ?? [])], [activeTours, allTours]);
+  // A current OPEN tour stays listed even when the OPEN list cannot be loaded.
+  const defaultTours = useMemo(() => {
+    const current = currentTour?.status === TourStatus.OPEN ? [currentTour] : [];
+    return [...current, ...activeTours, ...openTours];
+  }, [currentTour, activeTours, openTours]);
+
+  const listedTours = useMemo(() => {
+    const extra = showAll && allTours ? allTours.filter(isSelectableTour) : [];
+    const byId = new Map<string, Tour>();
+    for (const tour of [...defaultTours, ...extra]) byId.set(tour.tourId, tour);
+    return sortTours([...byId.values()]);
+  }, [showAll, allTours, defaultTours]);
+
+  const knownTours = useMemo(() => [...defaultTours, ...(allTours ?? [])], [defaultTours, allTours]);
   const selectedTour = listedTours.find((tour) => tour.tourId === selectedTourId)
     ?? knownTours.find((tour) => tour.tourId === selectedTourId)
     ?? null;
@@ -168,9 +194,11 @@ export default function TourPicker({
         )}
         {loadAllError && <Text style={styles.errorText}>{loadAllError}</Text>}
 
-        {listedTours.length === 0 && (
+        {isLoadingOpen && <ActivityIndicator size="small" color={COLORS.primary} />}
+
+        {listedTours.length === 0 && !isLoadingOpen && (
           <Text style={styles.emptyText}>
-            {canViewAllTours ? 'No active tours. Turn on "Show all tours" to pick another tour.' : 'No active tours.'}
+            {canViewAllTours ? 'No active or open tours. Turn on "Show all tours" to pick another tour.' : 'No active tours.'}
           </Text>
         )}
 
@@ -213,6 +241,15 @@ export default function TourPicker({
             <MaterialIcons name="lock-outline" size={16} color={COLORS.warning} />
             <Text style={styles.readOnlyText}>
               {formatStatus(selectedTour.status)} tours are read-only: you can view data but not make changes.
+            </Text>
+          </View>
+        )}
+
+        {selectedTour && isPreparationTour(selectedTour) && (
+          <View style={styles.readOnlyNote}>
+            <MaterialIcons name="info-outline" size={16} color={COLORS.warning} />
+            <Text style={styles.readOnlyText}>
+              Check-ins and ride-day actions are available once the tour is active.
             </Text>
           </View>
         )}

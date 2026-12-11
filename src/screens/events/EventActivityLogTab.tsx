@@ -28,6 +28,7 @@ import {
   LogEntry,
   sortCancelled,
 } from '../../utils/eventProgress';
+import { isApplicantEvent } from '../../utils/eventEffects';
 import { hasPermission } from '../../utils/permissions';
 import { logger } from '../../utils/logger';
 import { useAuth } from '../../context/AuthContext';
@@ -147,7 +148,10 @@ export default function EventActivityLogTab() {
   };
 
   const renderEntry = ({ item }: { item: LogEntry }) => {
-    const rider = getRiderDisplayName(item.riderId);
+    // Pre-registration IDs are not in the name directory.
+    const name = isApplicantEvent(event)
+      ? ridersById.get(item.riderId)?.name
+      : getRiderDisplayName(item.riderId).name;
     const outcome = outcomeBadge(item);
     const sync = syncBadge(item.syncStatus);
     const recordForCancel = item.source === 'DEVICE'
@@ -163,7 +167,7 @@ export default function EventActivityLogTab() {
       >
         <View style={styles.rowHeader}>
           <Text numberOfLines={1} style={styles.rowTitle}>
-            {formatLocalTime(item.timestamp)} · {item.riderId} · {rider.name}
+            {[formatLocalTime(item.timestamp), item.riderId, name].filter(Boolean).join(' · ')}
           </Text>
           <Text style={[styles.badge, { borderColor: outcome.color, color: outcome.color }]}>{outcome.label}</Text>
         </View>

@@ -39,7 +39,7 @@ import {
 import { hasPermission } from '../../utils/permissions';
 import { logger } from '../../utils/logger';
 import ConfirmDialog from '../../components/artifacts/ConfirmDialog';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import OfflineBanner from '../../components/common/OfflineBanner';
 import StatusBanner from '../../components/events/StatusBanner';
 
@@ -217,7 +217,7 @@ export default function OccurrenceRegistrationsScreen({
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader title={title} subtitle={subtitle} onBack={() => navigation.goBack()} />
+      <ScreenHeader title={title} subtitle={subtitle} onBack={() => navigation.goBack()} />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void load(true)} />}

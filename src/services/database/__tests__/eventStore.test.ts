@@ -8,7 +8,8 @@ jest.mock('../database', () => ({
   },
 }));
 
-import { mapRowToEvent, mapRowToOccurrence } from '../eventStore';
+import { getOccurrences, mapRowToEvent, mapRowToOccurrence, replaceOccurrences } from '../eventStore';
+import { OccurrenceStatus } from '../../../types/models';
 
 describe('eventStore row mapping', () => {
   it('keeps legacy cached event details readable when policy columns are absent', () => {
@@ -55,5 +56,28 @@ describe('eventStore row mapping', () => {
     expect(event.selfServiceAllowed).toBe(true);
     expect(occurrence.selfServiceAllowed).toBe(false);
     expect(occurrence.activityOverrides).toEqual([{ activityId: 'ACT-001', selfServiceAllowed: true }]);
+  });
+
+  it('reads a row without the window columns as a single-day occurrence', () => {
+    const occurrence = mapRowToOccurrence({ date: '2026-10-01', seq: 1, status: 'PLANNED' });
+
+    expect(occurrence).toMatchObject({ startDate: '2026-10-01', endDate: '2026-10-01' });
+  });
+
+  it('finds a multi-day occurrence on any day of its window', async () => {
+    await replaceOccurrences([{
+      eventId: 'EVT-REG',
+      occurrenceId: 'EVT-REG#2026-10-01#1',
+      dateSeq: '2026-10-01#1',
+      date: '2026-10-01',
+      startDate: '2026-10-01',
+      endDate: '2026-10-05',
+      seq: 1,
+      status: OccurrenceStatus.ACTIVE,
+      activityOverrides: [],
+    }]);
+
+    expect(await getOccurrences({ date: '2026-10-03' })).toHaveLength(1);
+    expect(await getOccurrences({ date: '2026-10-06' })).toHaveLength(0);
   });
 });

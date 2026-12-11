@@ -16,6 +16,7 @@ import {
   listCognitoUsersWithRoles,
 } from '../../services/auth/cognitoUserManagementService';
 import { logger } from '../../utils/logger';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const TAG = 'UserDeleteScreen';
 
@@ -98,15 +99,8 @@ export default function UserDeleteScreen({ onClose }: UserDeleteScreenProps) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.title}>Delete User</Text>
-          <Text style={styles.subtitle}>Choose a user and confirm permanent deletion from Cognito.</Text>
-        </View>
-        <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-          <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Delete user" onBack={onClose} backIcon="home" />
+      <Text style={styles.intro}>Choose a user and confirm permanent deletion from Cognito.</Text>
 
       {isLoading ? (
         <View style={styles.centeredState}>
@@ -185,33 +179,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-  header: {
-    paddingTop: 54,
+  intro: {
     paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  headerTitleWrap: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  subtitle: {
-    marginTop: 4,
+    paddingTop: 12,
     fontSize: 12,
     color: COLORS.textSecondary,
-  },
-  closeButton: {
-    padding: 4,
   },
   centeredState: {
     flex: 1,

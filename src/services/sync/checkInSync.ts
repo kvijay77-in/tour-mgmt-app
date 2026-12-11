@@ -13,7 +13,7 @@
  *   shown in Sync status for the user to review; nothing is dropped silently.
  */
 
-import { ApiError, assertTourWritable } from '../api/apiClient';
+import { ApiError, assertRideDayAllowed } from '../api/apiClient';
 import { createCheckIn, listCheckIns } from '../api/checkInApi';
 import {
   deleteLocalCheckIn,
@@ -83,7 +83,7 @@ export interface LocalCheckInCapture {
  * Returns the local check-in (pending sync) for immediate display.
  */
 export async function captureCheckInLocally(capture: LocalCheckInCapture): Promise<CheckIn> {
-  assertTourWritable(capture.tourId);
+  assertRideDayAllowed(capture.tourId);
   const timestamp = (capture.capturedAt ?? new Date()).toISOString();
   const request: CheckInRequest = { ...capture.request, timestamp };
   const localId = createLocalCheckInId();

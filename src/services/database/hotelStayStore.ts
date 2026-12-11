@@ -5,7 +5,7 @@
  * the browser session only (see database.web.ts).
  */
 
-import { getDatabase, registerSessionMemoryReset, USE_SESSION_MEMORY } from './database';
+import { getDatabase, registerSessionMemoryReset, USE_SESSION_MEMORY, withWriteTransaction } from './database';
 import { RoomAllocation, RoomAllocationSource } from '../../types/models';
 
 /** Web: session-only copy keyed by `stayDate|riderId`. */
@@ -37,11 +37,9 @@ export async function replaceStaysForDate(stayDate: string, stays: RoomAllocatio
     return;
   }
 
-  const db = await getDatabase();
   const now = new Date().toISOString();
 
-  await db.execAsync('BEGIN IMMEDIATE TRANSACTION;');
-  try {
+  await withWriteTransaction(async (db) => {
     await db.runAsync('DELETE FROM room_allocations WHERE stayDate = ?', [stayDate]);
     for (const stay of stays) {
       if (stay.stayDate !== stayDate) continue;
@@ -62,11 +60,7 @@ export async function replaceStaysForDate(stayDate: string, stays: RoomAllocatio
         ],
       );
     }
-    await db.execAsync('COMMIT;');
-  } catch (error) {
-    await db.execAsync('ROLLBACK;');
-    throw error;
-  }
+  });
 }
 
 /** Upsert one night after a manual save so cached views match the server. */

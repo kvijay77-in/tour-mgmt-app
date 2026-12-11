@@ -25,7 +25,7 @@ import { EventDefinition, Permission } from '../../types/models';
 import { AppStackParamList } from '../../types/navigation';
 import { logger } from '../../utils/logger';
 import { hasPermission } from '../../utils/permissions';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import StatusBanner from '../../components/events/StatusBanner';
 
 const TAG = 'EventDefinitionListScreen';
@@ -79,7 +79,7 @@ export default function EventDefinitionListScreen({ navigation }: EventDefinitio
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader
+      <ScreenHeader
         title="Event Definitions"
         showTourChip
         onBack={() => navigation.goBack()}

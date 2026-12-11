@@ -1,8 +1,29 @@
 # Tour setup and rides
 
-_Last updated: 2026-12-08_
+_Last updated: 2026-12-11_
 
 Administrators create and maintain tours and their dated rides. A ride defines its route stages (Start, zero or more Pit Stops, Finish), timing, float choices and participants. Start is always first and Finish always last; both are created automatically and remain locked. Administrators can add, edit, reorder and remove only Pit Stops. Only permitted administrators can add or modify rides or close them. Ride status governs the availability of today's check-ins, Not Riding and Quit Riding; past rides remain viewable but read-only.
+
+### Tour status
+
+A tour moves through Planning → Provisioning → Open → Active → Completed → Archived, and can be Cancelled. **Open** is the [applicant registration](applicants-registration.md) period; organizers also continue to plan rides during it. Only Administrators see Planning, Provisioning and Cancelled tours.
+
+Define/Update Tour offers Administrators only these changes, each confirmed first. Unsaved edits must be saved before changing status.
+
+| From | To |
+| --- | --- |
+| Planning (provisioned) | Open, Cancelled |
+| Planning (not provisioned) | Cancelled |
+| Open | Active, back to Planning, Cancelled |
+| Active | Completed, Cancelled |
+
+A cancelled tour cannot be reinstated in the app. It is listed only when **Show cancelled** is on, and cannot be chosen as the tour to work on. Completed and cancelled tours cannot be provisioned. Archiving is not done in the app.
+
+Rides can be added and updated while the tour is Planning, Open or Active; otherwise they are view-only.
+
+### ID formats
+
+Define/Update Tour shows the pre-registration ID and Rider ID formats: a default for all tours and an optional override per tour and per ID. Each format has a prefix (1–4 capital letters), a start number, a maximum and zero padding; the two prefixes of a tour must differ. Show the next IDs that will be issued. Administrators edit the formats; Super Users see them read-only. Once a tour has issued its first ID its formats cannot change. A saved tour override can be changed but not removed.
 
 ### Rider self-service settings
 
@@ -28,7 +49,7 @@ For an active ride, Administrators and Super Users can open or close any eligibl
 
 The backend can report more than one active tour (`GET /v1/tours/active`). The app works with one tour at a time, the *tour context*; every tour-scoped screen and API call uses it.
 
-- **One active tour:** it becomes the tour context automatically, as before.
+- **One active tour:** it becomes the tour context automatically, as before (Administrators and Super Users: only when there is no Open tour).
 - **Several active tours:** right after sign-in, the user chooses one. The choice screen also sets how the tour is chosen at the next sign-in:
   - *Ask me every time*: the user chooses at every sign-in.
   - *Remember my last choice*: the most recently chosen tour is used; it changes with every switch.
@@ -39,4 +60,16 @@ The backend can report more than one active tour (`GET /v1/tours/active`). The a
 - **Change tour** in the account menu (Home, Dashboard menu for users without Home, and the web side menu) and the tour chip in the headers open the same choice screen. Switching reloads the app for the new tour and starts again at Home.
 - Unsent items stay on the device under the tour they were captured for and are sent when that tour is selected again.
 
-Administrators and Super Users can also turn on **Show all tours** to choose a Planning or Completed tour. Their remembered tour is cleared only when it is archived or deleted. A tour that is not Active is **read-only**: data can be viewed, but no changes are allowed (check-ins, event records, ride and event changes, hotel updates, notifications for that tour and so on). Tour administration (define/update, provision, archive) stays available in Tour Management.
+Administrators and Super Users see Open tours along with the Active ones, and can turn on **Show all tours** to choose a Planning or Completed tour (the backend shows Planning tours to Administrators only). When an Open tour exists, they are asked to choose at sign-in unless a tour is remembered. Open tours are listed only when online. Their remembered tour is cleared only when it is cancelled, archived or deleted. When no tour is Active or Open, Home offers them **Choose tour**.
+
+What can be changed depends on the chosen tour:
+
+| Tour | Allowed changes |
+| --- | --- |
+| Active | All, except applicant records |
+| Open, or provisioned Planning | All except ride-day actions: check-ins and their cancellation, ride open/start/complete, pit stop open/close, rider exit and baggage release |
+| Any other | None (read-only) |
+
+[Applicant decisions](applicants-registration.md) and applicant activity reminders need an Open tour. Tour administration (define/update, provision) stays available in Tour Management.
+
+The app shows these as disabled unless the tour is Active: **Ride Day**, **Ride status** and **Rider exit** (Home and side menu), and **Upload allocations** and manual room allocation in **Hotels**. **Hotel definitions** (Tour setup) stays available so hotels can be planned before the tour is Active. Ride Day stays enabled on a Completed tour to view its history. The **Night** field on the rooms list is disabled on Planning and Open tours only. They follow every tour switch and status change.

@@ -7,7 +7,7 @@
  * Both are cached on mobile so names resolve offline.
  */
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { useTour } from './TourContext';
 import { loadAppUserNames, loadRiderNames } from '../services/offline/offlineDataService';
@@ -25,6 +25,8 @@ interface NameDirectoryContextValue {
   appUserNamesBySub: Record<string, string | null>;
   getRiderDisplayName: (riderId: string) => RiderDisplayName;
   getAppUserDisplayName: (sub: string | undefined | null) => string;
+  /** Reloads rider names and the personal-code mapping of the tour */
+  refreshRiderNames: () => Promise<void>;
 }
 
 const NameDirectoryContext = createContext<NameDirectoryContextValue>({
@@ -32,6 +34,7 @@ const NameDirectoryContext = createContext<NameDirectoryContextValue>({
   appUserNamesBySub: {},
   getRiderDisplayName: () => ({ name: 'Unknown', isAnomaly: true }),
   getAppUserDisplayName: () => 'N/A',
+  refreshRiderNames: async () => {},
 });
 
 export function useNameDirectory(): NameDirectoryContextValue {
@@ -99,9 +102,20 @@ export function NameDirectoryProvider({ children }: { children: React.ReactNode 
     };
   }, [userId, tourId]);
 
+  const refreshRiderNames = useCallback(async () => {
+    if (!userId || !tourId) return;
+    try {
+      const { data: map } = await loadRiderNames(tourId);
+      setRiderNamesById(map);
+    } catch (err) {
+      logger.warn(TAG, `Failed to refresh rider names for tour ${tourId}`, err);
+    }
+  }, [userId, tourId]);
+
   const value = useMemo<NameDirectoryContextValue>(() => ({
     riderNamesById,
     appUserNamesBySub,
+    refreshRiderNames,
     getRiderDisplayName: (riderId: string): RiderDisplayName => {
       const rawName = riderNamesById[riderId];
       if (!rawName) {
@@ -114,7 +128,7 @@ export function NameDirectoryProvider({ children }: { children: React.ReactNode 
       const rawName = appUserNamesBySub[sub];
       return rawName || 'N/A';
     },
-  }), [riderNamesById, appUserNamesBySub]);
+  }), [riderNamesById, appUserNamesBySub, refreshRiderNames]);
 
   return (
     <NameDirectoryContext.Provider value={value}>

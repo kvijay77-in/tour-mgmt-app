@@ -22,6 +22,7 @@ import { publishDashboardRefreshEvent } from '../../services/dashboard/dashboard
 import { Ride, RideStatus } from '../../types/models';
 import { logger } from '../../utils/logger';
 import { getLocalToday } from '../../utils/dates';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const TAG = 'RideStatusManagementScreen';
 
@@ -29,6 +30,8 @@ interface RideStatusManagementScreenProps {
   tourId: string;
   onClose: () => void;
   onStatusChanged?: () => void;
+  /** Why ride status cannot be changed on this tour (it is not active) */
+  blockedMessage?: string | null;
 }
 
 function statusBadgeStyle(status: RideStatus) {
@@ -62,6 +65,7 @@ export default function RideStatusManagementScreen({
   tourId,
   onClose,
   onStatusChanged,
+  blockedMessage = null,
 }: RideStatusManagementScreenProps) {
   const [rides, setRides] = useState<Ride[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -170,20 +174,13 @@ export default function RideStatusManagementScreen({
   }, [today, tourId, withSubmission]);
 
   const todayBadge = todayRide ? statusBadgeStyle(todayRide.status) : null;
-  const canOpenTodayRide = Boolean(todayRide && todayRide.status === RideStatus.PLANNED);
-  const canStartTodayRide = Boolean(todayRide && todayRide.status === RideStatus.OPEN);
+  const canOpenTodayRide = Boolean(!blockedMessage && todayRide && todayRide.status === RideStatus.PLANNED);
+  const canStartTodayRide = Boolean(!blockedMessage && todayRide && todayRide.status === RideStatus.OPEN);
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.title}>Ride Status Management</Text>
-          <Text style={styles.subtitle}>Allowed transitions: PLANNED → OPEN, OPEN → STARTED, STARTED → COMPLETED</Text>
-        </View>
-        <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-          <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Ride status" showTourChip onBack={onClose} backIcon="home" />
+      <Text style={styles.intro}>Allowed transitions: PLANNED → OPEN, OPEN → STARTED, STARTED → COMPLETED</Text>
 
       {isLoading ? (
         <View style={styles.centeredState}>
@@ -200,6 +197,7 @@ export default function RideStatusManagementScreen({
         </View>
       ) : (
         <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+          {blockedMessage ? <Text style={styles.noteText}>{blockedMessage}</Text> : null}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Today&apos;s Ride</Text>
             {todayRide ? (
@@ -270,7 +268,7 @@ export default function RideStatusManagementScreen({
 
                     <TouchableOpacity
                       style={[styles.actionButton, styles.completeButton]}
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || Boolean(blockedMessage)}
                       onPress={() => handleCompleteRide(item)}
                     >
                       {isThisSubmitting ? (
@@ -295,33 +293,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-  header: {
-    paddingTop: 54,
+  intro: {
     paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  headerTitleWrap: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  subtitle: {
-    marginTop: 4,
+    paddingTop: 12,
     fontSize: 12,
     color: COLORS.textSecondary,
-  },
-  closeButton: {
-    padding: 4,
   },
   centeredState: {
     flex: 1,

@@ -2,16 +2,15 @@
  * Event definition editor (MANAGE_EVENTS). Web-first: at ≥ DESKTOP_MIN_WIDTH
  * event fields sit in a left rail beside an activity table; below that the
  * activities are expandable cards. Reorder with Move up/down (no drag-drop).
- * Online-only. See docs/Event-Engine-Design.md § Screens.
+ * The participant scope (tour riders or applicants) decides which activity
+ * settings apply. Online-only. See docs/design/events.md.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -32,17 +31,30 @@ import {
   describeUnexpectedEventError,
   EventApiError,
   getEvent,
+  listOccurrences,
   updateEvent,
 } from '../../services/api/eventsApi';
 import { listNotificationRules } from '../../services/api/notificationRuleApi';
 import { CreateEventRequest, EventActivityInput, NotificationRule, UpdateEventRequest } from '../../types/api';
 import { IdCodeTypeConfig } from '../../types/config';
-import { EventActivity, EventDefinition, EventType, Permission } from '../../types/models';
+import { EventActivity, EventDefinition, EventType, ParticipantScope, Permission } from '../../types/models';
 import { AppStackParamList } from '../../types/navigation';
 import { nextActivityId, recomputeSequence } from '../../utils/eventActivity';
+import {
+  effectAllowsOptOut,
+  effectOf,
+  isStaffOnlyEffect,
+  PARTICIPANT_SCOPE_LABELS,
+  scopeOf,
+  toActivityExtensions,
+  validateActivityExtensions,
+} from '../../utils/eventEffects';
+import { validateDateRange } from '../../utils/eventWindows';
 import { logger } from '../../utils/logger';
 import { hasPermission } from '../../utils/permissions';
-import EventScreenHeader from '../../components/events/EventScreenHeader';
+import ActivityEffectFields from '../../components/events/ActivityEffectFields';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import { FormTextField, FormToggle, RuleSelectorField } from '../../components/events/FormFields';
 import StatusBanner from '../../components/events/StatusBanner';
 import TypeCodeMultiSelect, { useIdCodeTypeOptions } from '../../components/events/TypeCodeMultiSelect';
 
@@ -60,6 +72,9 @@ interface EventForm {
   eventName: string;
   eventType: EventType;
   location: string;
+  participantScope: ParticipantScope;
+  startDate: string;
+  endDate: string;
   sequenceEnforced: boolean;
   registrationEnabled: boolean;
   selfServiceAllowed: boolean;
@@ -82,6 +97,9 @@ const EMPTY_FORM: EventForm = {
   eventName: '',
   eventType: EventType.SINGLE,
   location: '',
+  participantScope: 'TOUR_RIDER',
+  startDate: '',
+  endDate: '',
   sequenceEnforced: false,
   registrationEnabled: false,
   selfServiceAllowed: false,
@@ -107,6 +125,13 @@ function toDraft(activity: Partial<EventActivity> & Pick<EventActivity, 'activit
     variantOptions,
     notes: activity.notes ?? '',
     selfServiceAllowed: activity.selfServiceAllowed,
+    effect: activity.effect,
+    decisionOptions: activity.decisionOptions,
+    eligibleStatuses: activity.eligibleStatuses,
+    inputFields: activity.inputFields,
+    opensOn: activity.opensOn,
+    closesOn: activity.closesOn,
+    notifyOnRecordRuleId: activity.notifyOnRecordRuleId,
     isNew,
     variantText: variantOptions.join(', '),
   };
@@ -116,20 +141,21 @@ function parseVariants(text: string): string[] {
   return [...new Set(text.split(',').map((item) => item.trim()).filter(Boolean))];
 }
 
-function toActivityInputs(drafts: ActivityDraft[]): EventActivityInput[] {
+function toActivityInputs(drafts: ActivityDraft[], scope: ParticipantScope): EventActivityInput[] {
   return recomputeSequence(drafts).map((draft) => ({
     activityId: draft.activityId,
     name: draft.name.trim(),
     sequenceNo: draft.sequenceNo,
     enabled: draft.enabled,
     mandatory: draft.mandatory,
-    allowedTypeCodes: draft.allowedTypeCodes,
-    allowOptOut: draft.allowOptOut,
+    allowedTypeCodes: scope === 'APPLICANT' ? [] : draft.allowedTypeCodes,
+    allowOptOut: effectAllowsOptOut(draft.effect) && draft.allowOptOut,
     prerequisiteActivityIds: draft.prerequisiteActivityIds,
     restrictToAssignedUsers: draft.restrictToAssignedUsers,
     variantOptions: parseVariants(draft.variantText),
     notes: draft.notes.trim(),
     selfServiceAllowed: draft.selfServiceAllowed,
+    ...toActivityExtensions(draft, scope),
   }));
 }
 
@@ -139,6 +165,9 @@ function toEventForm(event: EventDefinition): EventForm {
     eventName: event.eventName,
     eventType: event.eventType,
     location: event.location,
+    participantScope: scopeOf(event),
+    startDate: event.startDate ?? '',
+    endDate: event.endDate ?? '',
     sequenceEnforced: event.sequenceEnforced,
     registrationEnabled: Boolean(event.registrationEnabled),
     selfServiceAllowed: Boolean(event.selfServiceAllowed),
@@ -155,6 +184,8 @@ function validate(form: EventForm, drafts: ActivityDraft[], isCreate: boolean): 
   if (isCreate && !EVENT_ID_PATTERN.test(form.eventId.trim())) errors.eventId = EVENT_VALIDATION_MESSAGES.EVENT_ID_FORMAT;
   if (!form.eventName.trim()) errors.eventName = EVENT_VALIDATION_MESSAGES.EVENT_NAME_REQUIRED;
   if (!form.location.trim()) errors.location = EVENT_VALIDATION_MESSAGES.LOCATION_REQUIRED;
+  const dateError = validateDateRange(form.startDate, form.endDate, { required: true });
+  if (dateError) errors.dates = dateError;
   if (form.completionNotifyEnabled && !form.completionRuleId.trim()) {
     errors.completionRuleId = 'Select a completion rule.';
   }
@@ -173,11 +204,25 @@ function validate(form: EventForm, drafts: ActivityDraft[], isCreate: boolean): 
     if (parseVariants(draft.variantText).length === 1) {
       errors[`${key}.variants`] = EVENT_VALIDATION_MESSAGES.VARIANT_OPTIONS_MIN;
     }
-    if (draft.allowedTypeCodes.length === 0 && form.defaultAllowedTypeCodes.length === 0) {
+    if (
+      form.participantScope !== 'APPLICANT'
+      && draft.allowedTypeCodes.length === 0
+      && form.defaultAllowedTypeCodes.length === 0
+    ) {
       errors[`${key}.types`] = EVENT_VALIDATION_MESSAGES.ALLOWED_TYPES_REQUIRED;
     }
   });
-  return errors;
+  const dates = dateError ? { startDate: '', endDate: '' } : form;
+  return { ...errors, ...validateActivityExtensions(drafts, form.participantScope, dates) };
+}
+
+/** Event flags and ID types sent for the form's scope. */
+function scopedEventFields(form: EventForm) {
+  const isApplicant = form.participantScope === 'APPLICANT';
+  return {
+    registrationEnabled: !isApplicant && form.registrationEnabled,
+    defaultAllowedTypeCodes: isApplicant ? [] : form.defaultAllowedTypeCodes,
+  };
 }
 
 function buildUpdate(original: EventDefinition, form: EventForm, activities: EventActivityInput[]): UpdateEventRequest {
@@ -187,7 +232,13 @@ function buildUpdate(original: EventDefinition, form: EventForm, activities: Eve
   if (form.eventType !== original.eventType) changes.eventType = form.eventType;
   if (form.location.trim() !== original.location) changes.location = form.location.trim();
   if (form.sequenceEnforced !== original.sequenceEnforced) changes.sequenceEnforced = form.sequenceEnforced;
-  if (form.registrationEnabled !== Boolean(original.registrationEnabled)) changes.registrationEnabled = form.registrationEnabled;
+  const scoped = scopedEventFields(form);
+  if (form.participantScope !== scopeOf(original)) changes.participantScope = form.participantScope;
+  if (form.startDate.trim() !== (original.startDate ?? '')) changes.startDate = form.startDate.trim();
+  if (form.endDate.trim() !== (original.endDate ?? '')) changes.endDate = form.endDate.trim();
+  if (scoped.registrationEnabled !== Boolean(original.registrationEnabled)) {
+    changes.registrationEnabled = scoped.registrationEnabled;
+  }
   if (form.selfServiceAllowed !== Boolean(original.selfServiceAllowed)) changes.selfServiceAllowed = form.selfServiceAllowed;
   const currentNotificationConfig = {
     completionNotifyEnabled: form.completionNotifyEnabled,
@@ -202,10 +253,13 @@ function buildUpdate(original: EventDefinition, form: EventForm, activities: Eve
     reminderRuleId: original.notificationConfig?.reminderRuleId || undefined,
   };
   if (!same(currentNotificationConfig, originalNotificationConfig)) changes.notificationConfig = currentNotificationConfig;
-  if (!same(form.defaultAllowedTypeCodes, original.defaultAllowedTypeCodes ?? [])) {
-    changes.defaultAllowedTypeCodes = form.defaultAllowedTypeCodes;
+  if (!same(scoped.defaultAllowedTypeCodes, original.defaultAllowedTypeCodes ?? [])) {
+    changes.defaultAllowedTypeCodes = scoped.defaultAllowedTypeCodes;
   }
-  const originalActivities = toActivityInputs(original.activities.map((activity) => toDraft(activity, false)));
+  const originalActivities = toActivityInputs(
+    original.activities.map((activity) => toDraft(activity, false)),
+    scopeOf(original),
+  );
   if (!same(activities, originalActivities)) changes.activities = activities;
   return changes;
 }
@@ -214,116 +268,10 @@ function buildUpdate(original: EventDefinition, form: EventForm, activities: Eve
 // Field components
 // ---------------------------------------------------------------------------
 
-interface TextFieldProps {
-  label: string;
-  value: string;
-  onChangeText: (value: string) => void;
-  error?: string;
-  placeholder?: string;
-  editable?: boolean;
-  multiline?: boolean;
-  autoCapitalize?: 'none' | 'characters' | 'sentences';
-}
-
-function TextField({ label, value, onChangeText, error, placeholder, editable = true, multiline, autoCapitalize }: TextFieldProps) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        autoCapitalize={autoCapitalize}
-        editable={editable}
-        multiline={multiline}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={COLORS.textDisabled}
-        style={[styles.input, multiline && styles.multiline, !editable && styles.inputReadOnly, error ? styles.inputError : null]}
-        value={value}
-      />
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
-    </View>
-  );
-}
-
-interface ToggleFieldProps {
-  label: string;
-  value: boolean;
-  onChange: (value: boolean) => void;
-  disabled?: boolean;
-}
-
-function ToggleField({ label, value, onChange, disabled }: ToggleFieldProps) {
-  return (
-    <View style={styles.toggle}>
-      <Switch accessibilityLabel={label} disabled={disabled} onValueChange={onChange} value={value} />
-      <Text style={styles.toggleLabel}>{label}</Text>
-    </View>
-  );
-}
-
-interface RuleSelectorFieldProps {
-  label: string;
-  value: string;
-  rules: NotificationRule[];
-  disabled: boolean;
-  error?: string;
-  onChange: (value: string) => void;
-}
-
-function RuleSelectorField({ label, value, rules, disabled, error, onChange }: RuleSelectorFieldProps) {
-  const [open, setOpen] = useState(false);
-  const options = rules.filter((rule) => rule.enabled);
-  const selected = value.trim();
-  const choices = [{ ruleId: '', text: 'None' }, ...options.map((rule) => ({ ruleId: rule.ruleId, text: rule.ruleId }))];
-  return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <TouchableOpacity
-        accessibilityLabel={`${label}: ${selected || 'None'}`}
-        accessibilityRole="button"
-        accessibilityState={{ disabled }}
-        disabled={disabled}
-        onPress={() => setOpen(true)}
-        style={[styles.dropdown, disabled && styles.dropdownDisabled, error ? styles.inputError : null]}
-      >
-        <Text style={styles.dropdownText}>{selected || 'None'}</Text>
-        <MaterialIcons name="arrow-drop-down" size={22} color={COLORS.textSecondary} />
-      </TouchableOpacity>
-      <Modal transparent animationType="fade" visible={open} onRequestClose={() => setOpen(false)}>
-        <TouchableOpacity accessibilityLabel="Close" style={styles.dropdownBackdrop} activeOpacity={1} onPress={() => setOpen(false)}>
-          <View style={styles.dropdownSheet}>
-            <Text style={styles.sectionLabel}>{label}</Text>
-            <ScrollView>
-              {choices.map((choice) => {
-                const isSelected = selected === choice.ruleId;
-                return (
-                  <TouchableOpacity
-                    key={choice.ruleId || 'none'}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: isSelected }}
-                    onPress={() => {
-                      onChange(choice.ruleId);
-                      setOpen(false);
-                    }}
-                    style={styles.dropdownOption}
-                  >
-                    <Text style={[styles.dropdownText, isSelected && styles.chipTextSelectedAccent]}>{choice.text}</Text>
-                    {isSelected ? <MaterialIcons name="check" size={18} color={COLORS.primary} /> : null}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </TouchableOpacity>
-      </Modal>
-      {options.length === 0 ? <Text style={styles.hint}>No enabled notification rules available.</Text> : null}
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
-    </View>
-  );
-}
-
 interface ActivityFieldsProps {
   draft: ActivityDraft;
+  scope: ParticipantScope;
+  rules: NotificationRule[];
   earlier: ActivityDraft[];
   errors: FieldErrors;
   typeOptions: IdCodeTypeConfig[];
@@ -342,8 +290,21 @@ const SELF_SERVICE_OPTIONS = [
 const SELF_SERVICE_SEGMENT_WIDTH =
   Math.max(...SELF_SERVICE_OPTIONS.map((option) => option.label.length)) * 7.5 + 24;
 
-function ActivityFields({ draft, earlier, errors, typeOptions, inheritedCodes, wide, disabled, onChange }: ActivityFieldsProps) {
+function ActivityFields({
+  draft,
+  scope,
+  rules,
+  earlier,
+  errors,
+  typeOptions,
+  inheritedCodes,
+  wide,
+  disabled,
+  onChange,
+}: ActivityFieldsProps) {
   const key = draft.activityId;
+  const staffOnly = isStaffOnlyEffect(draft.effect);
+  const selfServiceDisabled = disabled || staffOnly;
   const togglePrerequisite = (id: string) => {
     const selected = draft.prerequisiteActivityIds.includes(id);
     onChange({
@@ -357,10 +318,15 @@ function ActivityFields({ draft, earlier, errors, typeOptions, inheritedCodes, w
   return (
     <View>
       <View style={styles.toggleRow}>
-        <ToggleField label="Enabled" value={draft.enabled} onChange={(enabled) => onChange({ enabled })} disabled={disabled} />
-        <ToggleField label="Mandatory" value={draft.mandatory} onChange={(mandatory) => onChange({ mandatory })} disabled={disabled} />
-        <ToggleField label="Allow opt-out" value={draft.allowOptOut} onChange={(allowOptOut) => onChange({ allowOptOut })} disabled={disabled} />
-        <ToggleField
+        <FormToggle label="Enabled" value={draft.enabled} onChange={(enabled) => onChange({ enabled })} disabled={disabled} />
+        <FormToggle label="Mandatory" value={draft.mandatory} onChange={(mandatory) => onChange({ mandatory })} disabled={disabled} />
+        <FormToggle
+          label="Allow opt-out"
+          value={effectAllowsOptOut(draft.effect) && draft.allowOptOut}
+          onChange={(allowOptOut) => onChange({ allowOptOut })}
+          disabled={disabled || !effectAllowsOptOut(effectOf(draft))}
+        />
+        <FormToggle
           label="Assigned users only"
           value={draft.restrictToAssignedUsers}
           onChange={(restrictToAssignedUsers) => onChange({ restrictToAssignedUsers })}
@@ -374,10 +340,15 @@ function ActivityFields({ draft, earlier, errors, typeOptions, inheritedCodes, w
             <TouchableOpacity
               key={option.label}
               accessibilityRole="radio"
-              accessibilityState={{ selected: draft.selfServiceAllowed === option.value, disabled }}
-              disabled={disabled}
+              accessibilityState={{ selected: draft.selfServiceAllowed === option.value, disabled: selfServiceDisabled }}
+              disabled={selfServiceDisabled}
               onPress={() => onChange({ selfServiceAllowed: option.value })}
-              style={[styles.segment, styles.segmentFixed, draft.selfServiceAllowed === option.value && styles.segmentSelected]}
+              style={[
+                styles.segment,
+                styles.segmentFixed,
+                draft.selfServiceAllowed === option.value && styles.segmentSelected,
+                staffOnly && styles.disabled,
+              ]}
             >
               <Text numberOfLines={1} style={[styles.segmentText, draft.selfServiceAllowed === option.value && styles.segmentTextSelected]}>
                 {option.label}
@@ -385,19 +356,26 @@ function ActivityFields({ draft, earlier, errors, typeOptions, inheritedCodes, w
             </TouchableOpacity>
           ))}
         </View>
+        <Text style={styles.hint}>
+          {staffOnly
+            ? 'Only staff can record this activity.'
+            : '"Not allowed" at the event, activity or occurrence always wins.'}
+        </Text>
       </View>
       <View style={wide ? styles.columns : undefined}>
-        <View style={wide ? styles.column : undefined}>
-          <TypeCodeMultiSelect
-            label="Allowed ID types"
-            options={typeOptions}
-            value={draft.allowedTypeCodes}
-            inheritedCodes={inheritedCodes}
-            onChange={(allowedTypeCodes) => onChange({ allowedTypeCodes })}
-            error={errors[`${key}.types`]}
-            disabled={disabled}
-          />
-        </View>
+        {scope === 'APPLICANT' ? null : (
+          <View style={wide ? styles.column : undefined}>
+            <TypeCodeMultiSelect
+              label="Allowed ID types"
+              options={typeOptions}
+              value={draft.allowedTypeCodes}
+              inheritedCodes={inheritedCodes}
+              onChange={(allowedTypeCodes) => onChange({ allowedTypeCodes })}
+              error={errors[`${key}.types`]}
+              disabled={disabled}
+            />
+          </View>
+        )}
         <View style={wide ? styles.column : undefined}>
           <View style={styles.field}>
             <Text style={styles.label}>Prerequisites (earlier activities)</Text>
@@ -428,7 +406,7 @@ function ActivityFields({ draft, earlier, errors, typeOptions, inheritedCodes, w
       </View>
       <View style={wide ? styles.columns : undefined}>
         <View style={wide ? styles.column : undefined}>
-          <TextField
+          <FormTextField
             label="Variant options (comma-separated)"
             value={draft.variantText}
             onChangeText={(variantText) => onChange({ variantText })}
@@ -439,7 +417,7 @@ function ActivityFields({ draft, earlier, errors, typeOptions, inheritedCodes, w
           />
         </View>
         <View style={wide ? styles.column : undefined}>
-          <TextField
+          <FormTextField
             label="Notes"
             value={draft.notes}
             onChangeText={(notes) => onChange({ notes })}
@@ -448,6 +426,20 @@ function ActivityFields({ draft, earlier, errors, typeOptions, inheritedCodes, w
           />
         </View>
       </View>
+      <ActivityEffectFields
+        activity={draft}
+        scope={scope}
+        rules={rules}
+        errors={{
+          window: errors[`${key}.window`],
+          effect: errors[`${key}.effect`],
+          decisionOptions: errors[`${key}.decisionOptions`],
+          inputFields: errors[`${key}.inputFields`],
+        }}
+        wide={wide}
+        disabled={disabled}
+        onChange={onChange}
+      />
     </View>
   );
 }
@@ -496,6 +488,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
   const [form, setForm] = useState<EventForm>(EMPTY_FORM);
   const [drafts, setDrafts] = useState<ActivityDraft[]>([]);
   const [notificationRules, setNotificationRules] = useState<NotificationRule[]>([]);
+  const [hasOccurrences, setHasOccurrences] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<FieldErrors>({});
   const [banner, setBanner] = useState<{ kind: EventMessageKind; message: string } | null>(null);
@@ -508,9 +501,10 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
     setIsLoading(true);
     setBanner(null);
     try {
-      const [outcome, rulesOutcome] = await Promise.all([
+      const [outcome, rulesOutcome, occurrencesOutcome] = await Promise.all([
         getEvent(tourId, eventId),
         listNotificationRules(),
+        listOccurrences(tourId, eventId),
       ]);
       if (outcome.kind === 'error') {
         if (outcome.error.status === 404) setNotFound(true);
@@ -521,6 +515,8 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
       setOriginal({ ...outcome.data, activities: sortedActivities });
       setForm(toEventForm(outcome.data));
       setDrafts(sortedActivities.map((activity) => toDraft(activity, false)));
+      // When unknown, leave the scope editable: the server refuses with SCOPE_LOCKED.
+      setHasOccurrences(occurrencesOutcome.kind === 'success' && occurrencesOutcome.data.length > 0);
       if (rulesOutcome.kind === 'success') {
         setNotificationRules(rulesOutcome.data);
       }
@@ -552,10 +548,11 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
 
   const setField = <K extends keyof EventForm>(key: K, value: EventForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
+    const errorKey = key === 'startDate' || key === 'endDate' ? 'dates' : key;
     setErrors((current) => {
-      if (!current[key]) return current;
+      if (!current[errorKey]) return current;
       const next = { ...current };
-      delete next[key];
+      delete next[errorKey];
       return next;
     });
   };
@@ -623,7 +620,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
       return;
     }
 
-    const activities = toActivityInputs(drafts);
+    const activities = toActivityInputs(drafts, form.participantScope);
     setIsSaving(true);
     try {
       if (isCreate) {
@@ -632,8 +629,10 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
           eventName: form.eventName.trim(),
           eventType: form.eventType,
           location: form.location.trim(),
+          participantScope: form.participantScope,
+          startDate: form.startDate.trim(),
+          endDate: form.endDate.trim(),
           sequenceEnforced: form.sequenceEnforced,
-          registrationEnabled: form.registrationEnabled,
           selfServiceAllowed: form.selfServiceAllowed,
           notificationConfig: {
             completionNotifyEnabled: form.completionNotifyEnabled,
@@ -641,7 +640,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
             reminderEnabled: form.reminderEnabled,
             reminderRuleId: form.reminderRuleId.trim() || undefined,
           },
-          defaultAllowedTypeCodes: form.defaultAllowedTypeCodes,
+          ...scopedEventFields(form),
           activities,
         };
         const outcome = await createEvent(tourId, request);
@@ -675,7 +674,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
 
   const eventFields = (
     <View>
-      <TextField
+      <FormTextField
         label="Event ID"
         value={form.eventId}
         onChangeText={(value) => setField('eventId', value.toUpperCase())}
@@ -684,7 +683,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
         placeholder="EVT-BAGLOAD"
         error={errors.eventId}
       />
-      <TextField
+      <FormTextField
         label="Event name"
         value={form.eventName}
         onChangeText={(value) => setField('eventName', value)}
@@ -708,27 +707,77 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
           ))}
         </View>
       </View>
-      <TextField
+      <FormTextField
         label="Location"
         value={form.location}
         onChangeText={(value) => setField('location', value)}
         editable={!inputsDisabled}
         error={errors.location}
       />
-      <ToggleField
+      <View style={styles.field}>
+        <Text style={styles.label}>Participants</Text>
+        <View style={styles.segmented}>
+          {(['TOUR_RIDER', 'APPLICANT'] as const).map((scope) => {
+            const selected = form.participantScope === scope;
+            const scopeDisabled = inputsDisabled || hasOccurrences;
+            return (
+              <TouchableOpacity
+                key={scope}
+                accessibilityRole="radio"
+                accessibilityState={{ selected, disabled: scopeDisabled }}
+                disabled={scopeDisabled}
+                onPress={() => setField('participantScope', scope)}
+                style={[styles.segment, selected && styles.segmentSelected]}
+              >
+                <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>
+                  {PARTICIPANT_SCOPE_LABELS[scope]}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        {hasOccurrences ? (
+          <Text style={styles.hint}>Participants cannot change once the event has occurrences.</Text>
+        ) : null}
+      </View>
+      <FormTextField
+        label="Start date (YYYY-MM-DD)"
+        value={form.startDate}
+        onChangeText={(value) => setField('startDate', value)}
+        editable={!inputsDisabled}
+      />
+      <FormTextField
+        label="End date (YYYY-MM-DD)"
+        value={form.endDate}
+        onChangeText={(value) => setField('endDate', value)}
+        editable={!inputsDisabled}
+        error={errors.dates}
+      />
+      {original && !original.startDate && !isViewMode ? (
+        <Text style={styles.hint}>This event has no dates yet. Add them to save changes.</Text>
+      ) : null}
+      <FormToggle
         label="Sequence enforced"
         value={form.sequenceEnforced}
         onChange={(value) => setField('sequenceEnforced', value)}
         disabled={inputsDisabled}
       />
-      <ToggleField
-        label="Registration required"
-        value={form.registrationEnabled}
-        onChange={(value) => setField('registrationEnabled', value)}
-        disabled={inputsDisabled}
-      />
-      <Text style={styles.hint}>When off, all riders on the tour are treated as registered.</Text>
-      <ToggleField
+      {form.participantScope === 'APPLICANT' ? (
+        <Text style={styles.hint}>
+          Every applicant of the tour takes part. Applications are accepted while the tour is open.
+        </Text>
+      ) : (
+        <>
+          <FormToggle
+            label="Registration required"
+            value={form.registrationEnabled}
+            onChange={(value) => setField('registrationEnabled', value)}
+            disabled={inputsDisabled}
+          />
+          <Text style={styles.hint}>When off, all riders on the tour are treated as registered.</Text>
+        </>
+      )}
+      <FormToggle
         label="Riders may self-serve"
         value={form.selfServiceAllowed}
         onChange={(value) => setField('selfServiceAllowed', value)}
@@ -736,7 +785,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
       />
       <View style={styles.sectionDivider} />
       <Text style={styles.sectionLabel}>Notification configuration</Text>
-      <ToggleField
+      <FormToggle
         label="Completion notifications"
         value={form.completionNotifyEnabled}
         onChange={(value) => setField('completionNotifyEnabled', value)}
@@ -750,7 +799,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
         error={errors.completionRuleId}
         onChange={(value) => setField('completionRuleId', value)}
       />
-      <ToggleField
+      <FormToggle
         label="Reminders"
         value={form.reminderEnabled}
         onChange={(value) => setField('reminderEnabled', value)}
@@ -765,13 +814,15 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
         onChange={(value) => setField('reminderRuleId', value)}
       />
       <View style={styles.spacer} />
-      <TypeCodeMultiSelect
-        label="Default allowed ID types"
-        options={typeOptions}
-        value={form.defaultAllowedTypeCodes}
-        onChange={(codes) => setField('defaultAllowedTypeCodes', codes)}
-        disabled={inputsDisabled}
-      />
+      {form.participantScope === 'APPLICANT' ? null : (
+        <TypeCodeMultiSelect
+          label="Default allowed ID types"
+          options={typeOptions}
+          value={form.defaultAllowedTypeCodes}
+          onChange={(codes) => setField('defaultAllowedTypeCodes', codes)}
+          disabled={inputsDisabled}
+        />
+      )}
     </View>
   );
 
@@ -790,6 +841,8 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
     const fields = (
       <ActivityFields
         draft={draft}
+        scope={form.participantScope}
+        rules={notificationRules}
         earlier={earlier}
         errors={errors}
         typeOptions={typeOptions}
@@ -848,7 +901,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
         </TouchableOpacity>
         {isExpanded ? (
           <View style={styles.cardBody}>
-            <TextField
+            <FormTextField
               label={`Name (${draft.activityId})`}
               value={draft.name}
               onChangeText={(name) => updateDraft(draft.activityId, { name })}
@@ -883,7 +936,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
   if (notFound) {
     return (
       <View style={styles.container}>
-        <EventScreenHeader title="Event" onBack={() => navigation.goBack()} />
+        <ScreenHeader title="Event" onBack={() => navigation.goBack()} />
         <View style={styles.centered}>
           <MaterialIcons name="event-busy" size={48} color={COLORS.textSecondary} />
           <Text style={styles.notFoundText}>This event no longer exists. It may have been removed elsewhere.</Text>
@@ -897,7 +950,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
 
   return (
     <View style={styles.container}>
-      <EventScreenHeader title={title} subtitle={isCreate ? undefined : original?.eventId} showTourChip={isCreate} onBack={() => navigation.goBack()} />
+      <ScreenHeader title={title} subtitle={isCreate ? undefined : original?.eventId} showTourChip={isCreate} onBack={() => navigation.goBack()} />
 
       {isLoading ? (
         <View style={styles.centered}><ActivityIndicator color={COLORS.primary} /></View>
@@ -983,7 +1036,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  multiline: { minHeight: 72, textAlignVertical: 'top' },
   inputReadOnly: { backgroundColor: COLORS.gray[100], color: COLORS.textSecondary },
   inputError: { borderColor: COLORS.danger },
   errorText: { color: COLORS.danger, fontSize: 12, marginTop: 4 },
@@ -995,28 +1047,9 @@ const styles = StyleSheet.create({
   segment: { alignItems: 'center', borderRadius: 4, flex: 1, justifyContent: 'center', minHeight: 38 },
   segmentedCompact: { alignSelf: 'flex-start', flexGrow: 0, flexShrink: 0, width: SELF_SERVICE_SEGMENT_WIDTH * SELF_SERVICE_OPTIONS.length + 6 },
   segmentFixed: { flexBasis: SELF_SERVICE_SEGMENT_WIDTH, flexGrow: 0, flexShrink: 0, minHeight: 32, width: SELF_SERVICE_SEGMENT_WIDTH },
-  dropdown: {
-    alignItems: 'center',
-    backgroundColor: COLORS.surface,
-    borderColor: COLORS.border,
-    borderRadius: 6,
-    borderWidth: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    minHeight: 42,
-    paddingHorizontal: 12,
-  },
-  dropdownDisabled: { backgroundColor: COLORS.gray[100], opacity: 0.6 },
-  dropdownText: { color: COLORS.textPrimary, fontSize: 14 },
-  dropdownBackdrop: { alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.4)', flex: 1, justifyContent: 'center', padding: 24 },
-  dropdownSheet: { backgroundColor: COLORS.surface, borderRadius: 8, maxHeight: '70%', maxWidth: 420, padding: 16, width: '100%' },
-  dropdownOption: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 44 },
-  chipTextSelectedAccent: { color: COLORS.primary, fontWeight: '700' },
   segmentSelected: { backgroundColor: COLORS.surface },
   segmentText: { color: COLORS.textSecondary, fontSize: 13 },
   segmentTextSelected: { color: COLORS.primary, fontWeight: '700' },
-  toggle: { alignItems: 'center', flexDirection: 'row', gap: 8, minHeight: 40 },
-  toggleLabel: { color: COLORS.textPrimary, fontSize: 14 },
   toggleRow: { columnGap: 20, flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
   columns: { flexDirection: 'row', gap: 16 },
   column: { flex: 1, minWidth: 0 },

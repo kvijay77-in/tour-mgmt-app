@@ -1,6 +1,6 @@
 # Core and roles
 
-_Last updated: 2026-09-29_
+_Last updated: 2026-12-10_
 
 The management app helps organizers, pit-stop crew, hotel staff and guests follow a non-competitive cycling tour. After sign-in, Home and the web sidebar show only permitted modules; a user with only one available module may open it directly. Authorization is enforced by the backend; the client also gates screens and actions by role and permission.
 
@@ -9,3 +9,5 @@ The Administrator has all management functions. The Super User can operate ride-
 See [user management](user-management.md) for assignments and [check-in](check-in.md) for stage-specific actions. The app's exact visibility rules are in `src/constants/roles.ts`, `src/utils/permissions.ts` and `src/navigation/modules.ts`. For authoritative server permission names consult the backend [RBAC reference](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/rbac.md).
 
 Event registration management uses the app permission `MANAGE_EVENT_REGISTRATIONS`, mapped to backend `EVENT_REGISTRATION_MANAGE`. It is assigned only to Administrator and Super User roles.
+
+[Applicant registration](applicants-registration.md) uses `MANAGE_APPLICANTS` (backend `APPLICANT_MANAGE`), assigned to Administrator and Super User. [Personal codes](id-codes.md#personal-codes) use `MANAGE_PERSONAL_CODES` (backend `PERSONAL_CODE_MANAGE`), assigned to Administrator only.

@@ -10,7 +10,7 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../constants/colors';
@@ -20,6 +20,7 @@ import { useSyncStatus } from '../../context/SyncStatusContext';
 import TourPicker from '../../components/tour/TourPicker';
 import { canViewAllTours } from '../../utils/permissions';
 import { Tour } from '../../types/models';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 interface ChangeTourScreenProps {
   onClose: () => void;
@@ -41,12 +42,7 @@ export default function ChangeTourScreen({ onClose }: ChangeTourScreenProps) {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
-        <TouchableOpacity onPress={onClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close">
-          <MaterialIcons name="close" size={24} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Change tour</Text>
-      </View>
+      <ScreenHeader title="Change tour" onBack={onClose} backIcon="close" />
 
       {unsentCount > 0 && (
         <View style={styles.notice}>
@@ -60,7 +56,7 @@ export default function ChangeTourScreen({ onClose }: ChangeTourScreenProps) {
 
       <TourPicker
         activeTours={activeTours}
-        currentTourId={tour?.tourId ?? null}
+        currentTour={tour}
         preference={preference}
         canViewAllTours={canViewAllTours(user?.userRole)}
         confirmLabel="Use this tour"
@@ -75,22 +71,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingBottom: 12,
-    backgroundColor: COLORS.primary,
-  },
-  closeButton: {
-    padding: 4,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.white,
   },
   notice: {
     flexDirection: 'row',

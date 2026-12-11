@@ -1,4 +1,4 @@
-import { getDatabase, registerSessionMemoryReset, USE_SESSION_MEMORY } from './database';
+import { getDatabase, registerSessionMemoryReset, USE_SESSION_MEMORY, withWriteTransaction } from './database';
 
 interface RiderPersonalCodeEntry {
   personalCode: string;
@@ -29,12 +29,9 @@ export async function replaceRiderPersonalCodes(
     return;
   }
 
-  const db = await getDatabase();
   const now = new Date().toISOString();
 
-  await db.execAsync('BEGIN IMMEDIATE TRANSACTION;');
-
-  try {
+  await withWriteTransaction(async (db) => {
     await db.runAsync(
       'DELETE FROM rider_personal_codes WHERE tourId = ?',
       [tourId],
@@ -52,12 +49,7 @@ export async function replaceRiderPersonalCodes(
         [personalCode, riderId, tourId, now],
       );
     }
-
-    await db.execAsync('COMMIT;');
-  } catch (error) {
-    await db.execAsync('ROLLBACK;');
-    throw error;
-  }
+  });
 }
 
 export async function getRiderIdByPersonalCode(personalCode: string): Promise<string | null> {

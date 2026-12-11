@@ -72,6 +72,48 @@ export const EVENT_ERROR_MESSAGES: Record<string, EventErrorMessage> = {
     message: 'One or more assignments reference an event or hotel that does not exist.',
     kind: 'error',
   },
+  // Applicant registration
+  TOUR_NOT_IN_REGISTRATION: { message: 'This tour is not open for applicant registration. Set the tour status to Open.', kind: 'error' },
+  ALREADY_APPLIED: { message: 'This rider has already applied for the tour.', kind: 'info' },
+  PROFILE_NOT_FOUND: { message: 'Rider profile not found.', kind: 'error' },
+  APPLICATION_NOT_FOUND: { message: 'Application not found.', kind: 'error' },
+  PARTICIPANT_NOT_FOUND: { message: 'Applicant not found.', kind: 'error' },
+  APPLICANT_NOT_FOUND: { message: 'Applicant not found.', kind: 'error' },
+  PARTICIPANT_STATUS_NOT_ELIGIBLE: {
+    message: 'The applicant\'s current status does not allow this action.',
+    kind: 'error',
+  },
+  STAFF_ONLY_ACTIVITY: { message: 'Only staff can record this activity.', kind: 'error' },
+  INVALID_STATUS_TRANSITION: { message: 'The applicant\'s status cannot change in this way.', kind: 'error' },
+  APPLICANT_STATUS_CHANGED: {
+    message: 'This applicant was changed by someone else. Reload and try again.',
+    kind: 'warning',
+  },
+  INVALID_INPUT: { message: null, kind: 'error' },
+  PARTICIPANT_REF_NOT_ELIGIBLE: { message: null, kind: 'error' },
+  EFFECT_RECORD_NOT_CANCELLABLE: {
+    message: 'This record changed the applicant\'s status and cannot be cancelled. Record a new decision instead.',
+    kind: 'error',
+  },
+  RIDER_ID_TAKEN: { message: 'That Rider ID is already in use.', kind: 'error' },
+  INVALID_ID_FORMAT: { message: null, kind: 'error' },
+  ID_SEQUENCE_EXHAUSTED: { message: null, kind: 'error' },
+  ID_SEQUENCE_CONFLICT: { message: 'Another ID was issued at the same time. Try again.', kind: 'warning' },
+  ID_SEQUENCE_LOCKED: { message: 'The tour has started issuing IDs, so its formats cannot change.', kind: 'error' },
+  CONFIG_VERSION_CONFLICT: {
+    message: 'This configuration was changed by someone else. Reload and try again.',
+    kind: 'warning',
+  },
+  PERSONAL_CODE_ALREADY_EXISTS: { message: 'Another rider already has this personal code.', kind: 'error' },
+  PROFILE_CHANGED: { message: 'This profile was changed by someone else. Reload and try again.', kind: 'warning' },
+  OCCURRENCE_OUTSIDE_WINDOW: { message: null, kind: 'warning' },
+  ACTIVITY_WINDOW_CLOSED: { message: null, kind: 'warning' },
+  OCCURRENCES_OUTSIDE_RANGE: { message: null, kind: 'error' },
+  SCOPE_LOCKED: {
+    message: 'The participant scope cannot change once the event has occurrences.',
+    kind: 'error',
+  },
+  NOT_APPLICABLE: { message: null, kind: 'info' },
 };
 
 export const EVENT_GENERIC_MESSAGES = {
@@ -171,6 +213,7 @@ export const HOTEL_MESSAGES = {
   RIDER_NOT_IN_TOUR: 'Rider {riderId} is not registered in this tour.',
   OFFLINE: 'Hotel management requires a connection. Actions are disabled while offline.',
   NO_HOTELS: 'No hotels yet. Add the first hotel for this tour.',
+  NO_HOTELS_FOR_ALLOCATION: 'No hotels are defined for this tour yet. Add them in Hotel definitions under Tour setup on Home.',
   NO_STAYS: 'No rooms are allocated at this hotel on this date.',
   SAVED: 'Allocation saved for {rider} on {stayDate}.',
 } as const;

@@ -47,6 +47,9 @@ export type AppStackParamList = {
   EventDefinitionList: undefined;
   EventDefinitionEditor: { eventId?: string; mode?: 'view' | 'edit' } | undefined;
   OccurrenceManagement: { eventId: string };
+  /** tourId: the tour a notification was about */
+  Applicants: { tourId?: string } | undefined;
+  PersonalCodes: { tourOnly?: boolean } | undefined;
   OccurrenceRegistrations: { eventId: string; occurrenceId: string };
   // Event engine Phase 4/5: tabbed occurrence dashboard (Progress | Scan | Log)
   EventOccurrence: { eventId: string; occurrenceId: string; initialTab?: EventOccurrenceTab };
@@ -55,6 +58,7 @@ export type AppStackParamList = {
   RiderProgress: { riderId: string; eventId?: string; occurrenceId?: string };
   // Event engine Phase 6
   HotelManagement: undefined;
+  HotelDefinitions: undefined;
   HotelAllocationUpload: undefined;
   HotelAllocationAdjust: { riderId: string; stayDate: string };
   // Event engine Phase 7
