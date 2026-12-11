@@ -9,3 +9,18 @@ Use `npm start` to launch Expo interactively, `npm run android` or `npm run ios`
 Before shipping changes, run `npm run lint`, `npm run typecheck` and `npm test`. Tests use Jest under `src/**/__tests__/`; edit only tests relevant to the code changed. The code uses React Native components, StyleSheet styling, hooks, typed API services and the centralized logger. See [project structure](project-structure.md) and the [design index](../design/README.md).
 
 Backend responses and permissions are defined by [tour-data-api](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/api-reference.md); do not provision local copies of its resources. For build profiles and tester distribution, see [release](release.md).
+
+Use the following commands to test local build with Notification feature.
+
+```bash
+# Set environment variables for test build
+export APP_VARIANT=test GOOGLE_SERVICES_JSON=./google-services.json
+
+# Prebuild and run on Android device/emulator
+npx expo prebuild --clean -p android
+npx expo run:android
+
+# Alternate to running on Android device/emulator
+npx expo start --localhost
+```
+> Then use 'a' option for running on an Android device and 'w' option for running in the web browser.
