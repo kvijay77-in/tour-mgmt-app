@@ -764,7 +764,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
       />
       {form.participantScope === 'APPLICANT' ? (
         <Text style={styles.hint}>
-          Every applicant of the tour takes part. Applicant events run while the tour is in planning.
+          Every applicant of the tour takes part. Applications are accepted while the tour is open.
         </Text>
       ) : (
         <>

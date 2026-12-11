@@ -16,6 +16,7 @@ import {
   listAvailableRoleGroups,
 } from '../../services/auth/cognitoUserManagementService';
 import { logger } from '../../utils/logger';
+import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 const TAG = 'UserOnboardingScreen';
 const DEFAULT_COUNTRY_CODE = '+91';
@@ -50,6 +51,7 @@ function isValidPhone(value: string): boolean {
 }
 
 export default function UserOnboardingScreen({ onClose, onAssignToTour }: UserOnboardingScreenProps) {
+  const headerTop = useHeaderTopPadding();
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState(DEFAULT_COUNTRY_CODE);
   const [name, setName] = useState('');
@@ -139,7 +141,7 @@ export default function UserOnboardingScreen({ onClose, onAssignToTour }: UserOn
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: headerTop }]}>
         <View style={styles.headerTitleWrap}>
           <Text style={styles.title}>New User Onboarding</Text>
           <Text style={styles.subtitle}>Create a Cognito user and assign one or more role groups.</Text>
@@ -285,9 +287,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
   },
   header: {
-    paddingTop: 54,
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     backgroundColor: COLORS.white,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
@@ -300,12 +301,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 20,
+    fontSize: HEADER_TITLE_SIZE,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
   subtitle: {
-    marginTop: 4,
+    marginTop: 2,
     fontSize: 12,
     color: COLORS.textSecondary,
   },

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
-  SafeAreaView,
   StyleSheet,
   Switch,
   Text,
@@ -15,7 +14,10 @@ import { ApiError, isNetworkError } from '../../services/api/apiClient';
 import { createTour, getTourById, listTours, provisionTour, reprovisionTour, updateTour } from '../../services/api/tourApi';
 import { createRide, listRides, updateRide } from '../../services/api/rideApi';
 import { CreateTourRequest } from '../../types/api';
-import { Ride, RideStatus, StageType, Tour } from '../../types/models';
+import { Ride, RideStatus, StageType, Tour, TourStatus } from '../../types/models';
+import { useTour } from '../../context/TourContext';
+import { allowsRideDefinitions } from '../../utils/tourSelection';
+import { tourStatusActions, TourStatusAction } from '../../utils/tourStatus';
 import { logger } from '../../utils/logger';
 import ConfirmDialog from '../../components/artifacts/ConfirmDialog';
 import IdFormatEditor from '../../components/tour/IdFormatEditor';
@@ -40,6 +42,7 @@ import {
   TriState,
 } from '../../utils/rideSelfService';
 import { getEventErrorMessage } from '../../constants/eventMessages';
+import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 const TAG = 'TourManagementScreen';
 
@@ -59,6 +62,7 @@ interface TourManagementScreenProps {
 }
 
 export default function TourManagementScreen({ readOnly, onClose }: TourManagementScreenProps) {
+  const headerTop = useHeaderTopPadding();
   const [tours, setTours] = useState<Tour[]>([]);
   const [selectedTourId, setSelectedTourId] = useState<string | null>(null);
   const [tour, setTour] = useState<Tour | null>(null);
@@ -74,16 +78,27 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
   const [rideError, setRideError] = useState<string | null>(null);
   const [showReprovisionConfirm, setShowReprovisionConfirm] = useState(false);
   const [reprovisionResult, setReprovisionResult] = useState<string[] | null>(null);
+  const [showCancelled, setShowCancelled] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState<TourStatusAction | null>(null);
+  const { refresh: refreshTourContext } = useTour();
 
   const isNew = selectedTourId === null;
   const isDirty = baseline === null || JSON.stringify(form) !== JSON.stringify(baseline);
-  const canProvision = !tour?.provisionedAt;
+  const isTourClosed = tour?.status === TourStatus.CANCELLED
+    || tour?.status === TourStatus.COMPLETED
+    || tour?.status === TourStatus.ARCHIVED;
+  const canProvision = !tour?.provisionedAt && !isTourClosed;
+  const canChangeRides = allowsRideDefinitions(tour);
+  const listedTours = tours.filter((item) =>
+    showCancelled || item.status !== TourStatus.CANCELLED || item.tourId === selectedTourId);
+  const statusActions = tour && !readOnly ? tourStatusActions(tour) : [];
 
   const loadTours = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const loadedTours = await listTours();
+      // Cancelled tours are always fetched for Administrators; "Show cancelled" filters them.
+      const loadedTours = await listTours(undefined, { includeCancelled: !readOnly });
       setTours(loadedTours);
     } catch (err) {
       logger.error(TAG, 'Failed to load tours', err);
@@ -91,7 +106,7 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [readOnly]);
 
   useEffect(() => {
     void loadTours();
@@ -194,7 +209,9 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
 
   const handleProvision = useCallback(async () => {
     if (!canProvision) {
-      setError('This tour has already been provisioned. Provisioning is allowed only once.');
+      setError(isTourClosed
+        ? 'A completed, cancelled or archived tour cannot be provisioned.'
+        : 'This tour has already been provisioned. Provisioning is allowed only once.');
       return;
     }
     const validationError = validate();
@@ -212,13 +229,14 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
           ? { ...request, tourId: form.tourId, provisioning: true }
           : { tourId: form.tourId, provisioning: true });
       applyResponse(savedTour);
+      void refreshTourContext();
     } catch (err) {
       logger.error(TAG, 'Failed to provision tour', err);
       setError(toFriendlyError(err));
     } finally {
       setIsSaving(false);
     }
-  }, [applyResponse, canProvision, form, isDirty, isNew, validate]);
+  }, [applyResponse, canProvision, form, isDirty, isNew, isTourClosed, refreshTourContext, validate]);
 
   const handleReprovision = useCallback(async () => {
     if (readOnly || !tour?.provisionedAt) return;
@@ -237,6 +255,23 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
       setShowReprovisionConfirm(false);
     }
   }, [applyResponse, readOnly, tour]);
+
+  const handleStatusChange = useCallback(async () => {
+    if (readOnly || !tour || !pendingStatus) return;
+    setIsSaving(true);
+    setError(null);
+    try {
+      applyResponse(await updateTour({ tourId: tour.tourId, status: pendingStatus.status }));
+      // The app's tour context may be this tour, or the active list may have changed.
+      void refreshTourContext();
+    } catch (err) {
+      logger.error(TAG, 'Failed to change tour status', err);
+      setError(toFriendlyError(err));
+    } finally {
+      setIsSaving(false);
+      setPendingStatus(null);
+    }
+  }, [applyResponse, pendingStatus, readOnly, refreshTourContext, tour]);
 
   const updateField = useCallback((field: keyof TourForm, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -335,13 +370,14 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
     try {
       let savedTour = tour;
       const tourRequest = requestFromForm(form);
-      if (!tour.provisionedAt) {
+      if (!tour.provisionedAt && !isTourClosed) {
         savedTour = isNew
           ? await provisionTour({ ...tourRequest, provisioning: true })
           : await updateTour(isDirty
             ? { ...tourRequest, tourId: form.tourId, provisioning: true }
             : { tourId: form.tourId, provisioning: true });
         applyResponse(savedTour);
+        void refreshTourContext();
       } else if (isDirty) {
         savedTour = await updateTour({ ...tourRequest, tourId: form.tourId });
         applyResponse(savedTour);
@@ -363,14 +399,14 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
     } finally {
       setIsSaving(false);
     }
-  }, [applyResponse, form, isDirty, isNew, readOnly, rideBaselines, rides, saveRide, tour]);
+  }, [applyResponse, form, isDirty, isNew, isTourClosed, readOnly, refreshTourContext, rideBaselines, rides, saveRide, tour]);
 
   const activeRide = rides[activeRideIndex];
-  const canEditActiveRide = Boolean(activeRide && !readOnly && (!rideBaselines[activeRide.rideId] || activeRide.status === RideStatus.PLANNED || activeRide.status === RideStatus.ACTIVE));
+  const canEditActiveRide = Boolean(activeRide && !readOnly && canChangeRides && (!rideBaselines[activeRide.rideId] || activeRide.status === RideStatus.PLANNED || activeRide.status === RideStatus.ACTIVE));
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
+    <View style={styles.container}>
+      <View style={[styles.header, { paddingTop: headerTop }]}>
         <Text style={styles.title}>Define/Update Tour</Text>
         <TouchableOpacity onPress={onClose} accessibilityRole="button">
           <Text style={styles.closeText}>Close</Text>
@@ -380,15 +416,21 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
         <ScrollView contentContainerStyle={styles.content}>
           {error && <Text style={styles.error}>{error}</Text>}
           <Text style={styles.sectionTitle}>Tour selection</Text>
+          {!readOnly && <View style={styles.switchRow}>
+            <Text style={styles.label}>Show cancelled</Text>
+            <Switch value={showCancelled} onValueChange={setShowCancelled} accessibilityLabel="Show cancelled tours" />
+          </View>}
           <View style={styles.selectionRow}>
-            {tours.map((item) => (
+            {listedTours.map((item) => (
               <TouchableOpacity
                 key={item.tourId}
                 style={[styles.selectionButton, item.tourId === selectedTourId && styles.selectedButton]}
                 onPress={() => void selectTour(item.tourId)}
                 disabled={isSaving}
               >
-                <Text style={styles.selectionText}>{item.tourId}</Text>
+                <Text style={styles.selectionText}>
+                  {item.status === TourStatus.CANCELLED ? `${item.tourId} (cancelled)` : item.tourId}
+                </Text>
               </TouchableOpacity>
             ))}
             <TouchableOpacity style={styles.newButton} onPress={startNewTour} disabled={isSaving}>
@@ -421,6 +463,26 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
             <Text style={styles.statusText}>Status: {tour.status}</Text>
             <Text style={styles.statusText}>Provisioned: {tour.provisionedAt ?? 'No'}</Text>
           </View>}
+          {statusActions.length > 0 && <>
+            <View style={styles.actions}>
+              {statusActions.map((action) => (
+                <TouchableOpacity
+                  key={action.status}
+                  style={[
+                    styles.actionButton,
+                    action.status === TourStatus.CANCELLED && styles.cancelTourButton,
+                    (isDirty || isSaving) && styles.disabledButton,
+                  ]}
+                  onPress={() => setPendingStatus(action)}
+                  disabled={isDirty || isSaving}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.actionText}>{action.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {isDirty && <Text style={styles.hint}>Save your changes before changing the status.</Text>}
+          </>}
           {tour && <IdFormatEditor key={tour.tourId} tour={tour} readOnly={readOnly} />}
 
           {!readOnly && <View style={styles.actions}>
@@ -430,7 +492,7 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
             <TouchableOpacity style={[styles.actionButton, (!canProvision || isSaving) && styles.disabledButton]} onPress={() => void handleProvision()} disabled={!canProvision || isSaving}>
               <Text style={styles.actionText}>Provision</Text>
             </TouchableOpacity>
-            {tour?.provisionedAt && (
+            {tour?.provisionedAt && !isTourClosed && (
               <TouchableOpacity style={[styles.actionButton, isSaving && styles.disabledButton]} onPress={() => setShowReprovisionConfirm(true)} disabled={isSaving} accessibilityRole="button">
                 <Text style={styles.actionText}>Re-provision tables</Text>
               </TouchableOpacity>
@@ -447,6 +509,7 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
           <Text style={styles.rideState}>{tour?.provisionedAt && ridesAvailable ? 'Ride definitions are available.' : 'Ride definitions are locked until provisioning succeeds.'}</Text>
           {tour?.provisionedAt && rides.length > 0 && activeRide && <View style={styles.rideSection}>
             <Text style={styles.sectionTitle}>Ride definitions</Text>
+            {!canChangeRides && <Text style={styles.hint}>Rides can be changed only for Planning, Open and Active tours.</Text>}
             <View style={styles.tabRow}>
               {rides.map((ride, index) => (
                 <TouchableOpacity key={ride.rideId} style={[styles.tab, index === activeRideIndex && styles.activeTab]} onPress={() => { setActiveRideIndex(index); setRideError(null); }}>
@@ -578,13 +641,24 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
               <TouchableOpacity style={[styles.actionButton, (!canEditActiveRide || Boolean(activeRide.layoutIssue) || !isRideDirty(activeRide, rideBaselines[activeRide.rideId]) || isSaving) && styles.disabledButton]} onPress={() => void saveRide(activeRide)} disabled={!canEditActiveRide || Boolean(activeRide.layoutIssue) || !isRideDirty(activeRide, rideBaselines[activeRide.rideId]) || isSaving}>
                 <Text style={styles.actionText}>Save ride</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.actionButton, isSaving && styles.disabledButton]} onPress={() => void saveAll()} disabled={isSaving}>
+              <TouchableOpacity style={[styles.actionButton, (!canChangeRides || isSaving) && styles.disabledButton]} onPress={() => void saveAll()} disabled={!canChangeRides || isSaving}>
                 <Text style={styles.actionText}>Save All</Text>
               </TouchableOpacity>
             </View>}
           </View>}
         </ScrollView>
       )}
+      <ConfirmDialog
+        visible={pendingStatus !== null}
+        title={`${pendingStatus?.label ?? 'Change status'}?`}
+        message={`${tour?.name ?? 'This tour'}: ${pendingStatus?.message ?? ''}`}
+        confirmLabel={pendingStatus?.label ?? 'Confirm'}
+        cancelLabel="Back"
+        confirmTone={pendingStatus?.status === TourStatus.CANCELLED ? 'danger' : 'primary'}
+        isSubmitting={isSaving}
+        onConfirm={() => void handleStatusChange()}
+        onCancel={() => setPendingStatus(null)}
+      />
       <ConfirmDialog
         visible={showReprovisionConfirm}
         title="Re-provision tables?"
@@ -595,7 +669,7 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
         onConfirm={() => void handleReprovision()}
         onCancel={() => setShowReprovisionConfirm(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -749,8 +823,9 @@ function quitRidingSummary(rideValue: TriState, tourValue: boolean): string {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.white },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: COLORS.borderLight },
-  title: { fontSize: 22, fontWeight: '700', color: COLORS.textPrimary },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20,
+    paddingBottom: HEADER_PADDING_BOTTOM, borderBottomWidth: 1, borderBottomColor: COLORS.borderLight },
+  title: { fontSize: HEADER_TITLE_SIZE, fontWeight: '700', color: COLORS.textPrimary },
   closeText: { color: COLORS.primary, fontWeight: '600' },
   content: { padding: 20, maxWidth: 900, width: '100%', alignSelf: 'center' },
   sectionTitle: { fontSize: 17, fontWeight: '700', color: COLORS.textPrimary, marginTop: 18, marginBottom: 10 },
@@ -787,9 +862,10 @@ const styles = StyleSheet.create({
   multiline: { minHeight: 72, textAlignVertical: 'top' },
   statusBox: { backgroundColor: COLORS.gray[50], padding: 12, marginTop: 8, gap: 4 },
   statusText: { color: COLORS.textSecondary, fontSize: 13 },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 },
   actionButton: { backgroundColor: COLORS.primary, paddingHorizontal: 22, paddingVertical: 12 },
   disabledButton: { opacity: 0.45 },
+  cancelTourButton: { backgroundColor: COLORS.danger },
   actionText: { color: COLORS.white, fontWeight: '700' },
   rideState: { color: COLORS.textSecondary, marginTop: 20, fontSize: 13 },
   rideSection: { marginTop: 8 },

@@ -16,15 +16,17 @@ import { useAuth } from '../../context/AuthContext';
 import { useTour } from '../../context/TourContext';
 import TourPicker from '../../components/tour/TourPicker';
 import { canViewAllTours } from '../../utils/permissions';
+import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 export default function TourSelectionScreen() {
+  const headerTop = useHeaderTopPadding();
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
   const { activeTours, preference, selectTour } = useTour();
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
+      <View style={[styles.header, { paddingTop: headerTop }]}>
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle}>Choose a tour</Text>
           <Text style={styles.headerSubtitle}>
@@ -46,7 +48,7 @@ export default function TourSelectionScreen() {
 
       <TourPicker
         activeTours={activeTours}
-        currentTourId={null}
+        currentTour={null}
         preference={preference}
         canViewAllTours={canViewAllTours(user?.userRole)}
         confirmLabel="Continue"
@@ -66,7 +68,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     backgroundColor: COLORS.primary,
     gap: 12,
   },
@@ -75,12 +77,12 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: HEADER_TITLE_SIZE,
     fontWeight: 'bold',
     color: COLORS.white,
   },
   headerSubtitle: {
-    marginTop: 2,
+    marginTop: 0,
     fontSize: 13,
     color: COLORS.white,
     opacity: 0.85,

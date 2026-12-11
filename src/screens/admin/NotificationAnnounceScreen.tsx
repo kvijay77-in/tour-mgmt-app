@@ -10,11 +10,11 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { createNotification, describeUnexpectedNotificationError } from '../../services/api/notificationApi';
 import { DEFAULT_NOTIFICATION_LIMITS, getNotificationLimits, NotificationLimits } from '../../services/config/notificationLimitsService';
+import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 interface NotificationAnnounceScreenProps {
   onClose: () => void;
@@ -63,7 +63,7 @@ function buildAudiences(preset: AudiencePreset, params: {
 }
 
 export default function NotificationAnnounceScreen({ onClose }: NotificationAnnounceScreenProps) {
-  const insets = useSafeAreaInsets();
+  const headerTop = useHeaderTopPadding();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
   const [ruleId, setRuleId] = useState('ANNOUNCEMENT');
@@ -141,7 +141,7 @@ export default function NotificationAnnounceScreen({ onClose }: NotificationAnno
   }, []);
 
   return (
-    <View style={[styles.container, { paddingTop: Math.max(insets.top, 12) }]}>
+    <View style={[styles.container, { paddingTop: headerTop }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.iconButton} onPress={onClose} accessibilityLabel="Close announce screen">
           <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
     paddingHorizontal: 12,
-    paddingBottom: 10,
+    paddingBottom: HEADER_PADDING_BOTTOM,
   },
   iconButton: {
     width: 36,

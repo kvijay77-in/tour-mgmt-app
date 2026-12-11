@@ -73,7 +73,7 @@ export const EVENT_ERROR_MESSAGES: Record<string, EventErrorMessage> = {
     kind: 'error',
   },
   // Applicant registration
-  TOUR_NOT_IN_REGISTRATION: { message: 'This tour is not open for applicant registration.', kind: 'error' },
+  TOUR_NOT_IN_REGISTRATION: { message: 'This tour is not open for applicant registration. Set the tour status to Open.', kind: 'error' },
   ALREADY_APPLIED: { message: 'This rider has already applied for the tour.', kind: 'info' },
   PROFILE_NOT_FOUND: { message: 'Rider profile not found.', kind: 'error' },
   APPLICATION_NOT_FOUND: { message: 'Application not found.', kind: 'error' },

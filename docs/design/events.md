@@ -1,12 +1,12 @@
 # Events and hotels design
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 `AppNavigator.tsx` registers `Applicants`, `EventsHome`, `EventDefinitionList`, `EventDefinitionEditor`, `OccurrenceManagement`, `OccurrenceRegistrations`, `EventOccurrence` (tabbed dashboard: Event progress | Scan | Activity Log), `BaggageReconciliation`, `RiderProgress`, `HotelManagement`, `HotelAllocationUpload`, `HotelAllocationAdjust` and `RiderExit` behind permission gates. The Events and Hotels & Baggage Home tiles use the same gates through `src/navigation/modules.ts`.
 
 **Events screen (`EventsHome`)**: lists the occurrences whose dates cover today (`activeOn`) grouped by event (name, location; row = date or date range and `#seq`, status badge, chevron). ACTIVE/COMPLETED rows open `EventOccurrence` when the user has at least one permitted tab; PLANNED/CANCELLED rows are disabled. PS_x/Hotel Staff see an occurrence only if an activity is available to them or they have VIEW_DASHBOARD. A compact "Manage" section (online only) links to definitions, applicants, per-event occurrences and per-occurrence registrations, by permission.
 
-Quick controls under a row come from `getQuickActions` (`utils/occurrenceQuickActions.ts`): Start for a `PLANNED` occurrence whose window covers today's UTC date (the backend compares UTC dates), Complete and Cancel for an `ACTIVE` one. They need `MANAGE_EVENT_OCCURRENCES`, are disabled offline or when `allowsEventWrites(tour)` is false, confirm through `ConfirmDialog` and reload the list afterwards.
+Quick controls under a row come from `getQuickActions` (`utils/occurrenceQuickActions.ts`): Start for a `PLANNED` occurrence whose window covers today's UTC date (the backend compares UTC dates), Complete and Cancel for an `ACTIVE` one. They need `MANAGE_EVENT_OCCURRENCES`, are disabled offline or when `allowsEventWrites(tour)` is false (a read-only tour), confirm through `ConfirmDialog` and reload the list afterwards.
 
 `EventSessionContext.tsx` carries the selected event/occurrence session across screens and queue counters. `eventsApi.ts` and `hotelsApi.ts` send requests through the shared HTTP client; `eventBootstrapService.ts` loads local event data and `eventDashboardService.ts` prepares dashboard views. `eventStore.ts`, `eventRecordStore.ts` and `hotelStayStore.ts` hold mobile cached data; `eventSyncService.ts` handles supported pending event records. Hotel management and allocation changes require a live connection.
 
@@ -47,7 +47,7 @@ Event registration defaults off. When enabled, rider registration is required fo
 
 ## Applicants
 
-`ApplicantsScreen` (route `Applicants`, `MANAGE_APPLICANTS`, online-only) loads all applicants (`applicantsApi.listAllApplicants`), the tour's applicant events and one `ACTIVE` occurrence of each (preferring one that covers today). `utils/applicantActions.ts` derives the actions from the activities: decision options of `SET_STATUS`, `ALLOCATE_RIDER_ID` and `WITHDRAW_PARTICIPANT`, each limited to open, enabled activities and to eligible statuses with an allowed transition (`utils/applicantStatus.ts`). The backend also checks prerequisites.
+`ApplicantsScreen` (route `Applicants`, `MANAGE_APPLICANTS`, online-only) loads all applicants (`applicantsApi.listAllApplicants`), the tour's applicant events and one `ACTIVE` occurrence of each (preferring one that covers today). `utils/applicantActions.ts` derives the actions from the activities: decision options of `SET_STATUS`, `ALLOCATE_RIDER_ID` and `WITHDRAW_PARTICIPANT`, each limited to open, enabled activities and to eligible statuses with an allowed transition (`utils/applicantStatus.ts`). The backend also checks prerequisites. Actions are enabled only when `allowsApplicantWrites(tour)` is true (`OPEN`), because the backend rejects applicant records on any other status.
 
 - **Web** (width from `DESKTOP_MIN_WIDTH`): table with status chips, search, row selection and a bulk bar; a row opens `ApplicantDetailPanel` as a side drawer.
 - **Mobile:** list with the same selection; the detail panel is a full-screen sheet.

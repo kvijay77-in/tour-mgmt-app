@@ -1,8 +1,8 @@
 # Applicants and tour registration
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
-Before a tour starts, riders apply for it. Organizers review each application, record the tour fee and allocate Rider IDs. This runs on a **provisioned Planning tour** (or an Active one) through an event whose participants are applicants; see [events](events-hotels-baggage.md) for how that event is defined. The backend is the authority for statuses, eligibility and IDs.
+Before a tour starts, riders apply for it. Organizers review each application, record the tour fee and allocate Rider IDs. This runs on an **Open tour** through an event whose participants are applicants. The event can be set up while the tour is still in provisioned Planning; an Administrator then sets the tour to Open. On any other status, applications can be viewed but not changed. See [events](events-hotels-baggage.md) for how that event is defined. The backend is the authority for statuses, eligibility and IDs.
 
 ## Statuses
 

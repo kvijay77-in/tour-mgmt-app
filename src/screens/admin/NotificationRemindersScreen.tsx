@@ -9,11 +9,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { useOffline } from '../../context/OfflineContext';
 import { useTour } from '../../context/TourContext';
+import { allowsApplicantWrites } from '../../utils/tourSelection';
 import { listEvents, listOccurrences } from '../../services/api/eventsApi';
 import {
   createNotificationReminder,
@@ -25,6 +25,7 @@ import { reminderActivities } from '../../utils/applicantActions';
 import { isApplicantEvent } from '../../utils/eventEffects';
 import { formatOccurrenceLabel } from '../../utils/eventWindows';
 import { logger } from '../../utils/logger';
+import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 const TAG = 'NotificationRemindersScreen';
 
@@ -42,7 +43,7 @@ function isActiveRide(ride: Ride): boolean {
 }
 
 export default function NotificationRemindersScreen({ onClose }: NotificationRemindersScreenProps) {
-  const insets = useSafeAreaInsets();
+  const headerTop = useHeaderTopPadding();
   const { isOffline } = useOffline();
   const { tour } = useTour();
   const [rides, setRides] = useState<Ride[]>([]);
@@ -196,7 +197,7 @@ export default function NotificationRemindersScreen({ onClose }: NotificationRem
   }, [isOffline, load]);
 
   return (
-    <View style={[styles.container, { paddingTop: Math.max(insets.top, 12) }]}>
+    <View style={[styles.container, { paddingTop: headerTop }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.iconButton} onPress={onClose} accessibilityLabel="Close reminders screen">
           <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
@@ -254,7 +255,10 @@ export default function NotificationRemindersScreen({ onClose }: NotificationRem
         })}
 
         {applicantEventRows.length > 0 ? <Text style={styles.sectionTitle}>Applicant activity</Text> : null}
-        {applicantEventRows.map(({ event, occurrence }) => (
+        {applicantEventRows.length > 0 && !allowsApplicantWrites(tour) ? (
+          <Text style={styles.infoText}>Applicant reminders can be sent only while the tour is open.</Text>
+        ) : null}
+        {(allowsApplicantWrites(tour) ? applicantEventRows : []).map(({ event, occurrence }) => (
           <View key={occurrence.occurrenceId} style={styles.item}>
             <View style={styles.itemText}>
               <Text style={styles.itemTitle}>{event.eventName}</Text>
@@ -301,7 +305,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
     paddingHorizontal: 12,
-    paddingBottom: 10,
+    paddingBottom: HEADER_PADDING_BOTTOM,
   },
   iconButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, marginLeft: 6, color: COLORS.textPrimary, fontSize: 18, fontWeight: '700' },

@@ -15,7 +15,12 @@
 import { ApiResponse } from '../../types/api';
 import { logger } from '../../utils/logger';
 import { recordServerTime } from '../sync/clockSkew';
-import { blockedWriteMessage, readOnlyTourMessage, TOUR_READ_ONLY_ERROR_CODE } from './tourWriteGuard';
+import {
+  blockedWriteMessage,
+  readOnlyTourMessage,
+  rideDayBlockedMessage,
+  TOUR_READ_ONLY_ERROR_CODE,
+} from './tourWriteGuard';
 
 const TAG = 'ApiClient';
 
@@ -142,16 +147,20 @@ export function isApiOfflineMode(): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Read-only tour — see tourWriteGuard.ts
+// Tour write guard — see tourWriteGuard.ts
 // ---------------------------------------------------------------------------
 
 export { TOUR_READ_ONLY_ERROR_CODE };
 
-/**
- * Throw before capturing data on the device for a read-only (non-active) tour.
- */
+/** Throw before capturing data on the device for a read-only tour. */
 export function assertTourWritable(tourId: string | null | undefined): void {
   const message = readOnlyTourMessage(tourId);
+  if (message) throw new ApiError(message, 403, TOUR_READ_ONLY_ERROR_CODE);
+}
+
+/** Throw before capturing a check-in for a tour that is not active. */
+export function assertRideDayAllowed(tourId: string | null | undefined): void {
+  const message = rideDayBlockedMessage(tourId);
   if (message) throw new ApiError(message, 403, TOUR_READ_ONLY_ERROR_CODE);
 }
 

@@ -35,8 +35,9 @@ import { listTours } from '../../services/api/tourApi';
 import { pickArtifactFile, uploadToPresignedUrl, PickedFile } from '../../services/artifacts/artifactUploader';
 import { AppConfigItem, ArtifactCategory, ArtifactTypeConfig } from '../../types/config';
 import { ArtifactManifestItem } from '../../types/api';
-import { Ride, Tour } from '../../types/models';
+import { Ride, Tour, TourStatus } from '../../types/models';
 import { logger } from '../../utils/logger';
+import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 const TAG = 'ArtifactsScreen';
 
@@ -116,6 +117,7 @@ function Selector<T>({ label, value, getLabel, items, onChange, disabled = false
 }
 
 export default function ArtifactsScreen({ onClose }: ArtifactsScreenProps) {
+  const headerTop = useHeaderTopPadding();
   const { width } = useWindowDimensions();
   const isDesktop = width >= DESKTOP_MIN_WIDTH;
   const [tours, setTours] = useState<Tour[]>([]);
@@ -136,6 +138,8 @@ export default function ArtifactsScreen({ onClose }: ArtifactsScreenProps) {
   const manifestRequestId = useRef(0);
 
   const configuredTypes = scope === 'tour' ? tourTypes : rideTypes;
+  // Files of a cancelled tour can be viewed but not changed.
+  const isViewOnly = selectedTour?.status === TourStatus.CANCELLED;
   const manifestById = useMemo(() => new Map(manifest.map((item) => [item.artifactId, item])), [manifest]);
 
   const loadManifest = useCallback(async () => {
@@ -165,12 +169,15 @@ export default function ArtifactsScreen({ onClose }: ArtifactsScreenProps) {
     setError(null);
     try {
       const [availableTours, configs] = await Promise.all([
-        listTours(),
+        listTours(undefined, { includeCancelled: true }),
         listAppConfigs([CONFIG_TYPE.ARTIFACTS]),
       ]);
       const enabledConfigs = configs.filter((item) => item.enabled);
-      setTours(availableTours);
-      setSelectedTour(availableTours[0] ?? null);
+      // Cancelled tours go last so one is not preselected.
+      const orderedTours = [...availableTours].sort((a, b) =>
+        Number(a.status === TourStatus.CANCELLED) - Number(b.status === TourStatus.CANCELLED));
+      setTours(orderedTours);
+      setSelectedTour(orderedTours[0] ?? null);
       setTourTypes(enabledConfigs.filter((item) => getConfigCategory(item) === 'tour'));
       setRideTypes(enabledConfigs.filter((item) => getConfigCategory(item) === 'ride'));
     } catch (err) {
@@ -274,7 +281,7 @@ export default function ArtifactsScreen({ onClose }: ArtifactsScreenProps) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: headerTop }]}>
         <Text style={styles.title}>Artifacts</Text>
         <TouchableOpacity accessibilityLabel="Close artifacts" accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
           <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
@@ -282,7 +289,7 @@ export default function ArtifactsScreen({ onClose }: ArtifactsScreenProps) {
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.filters}>
-          <Selector label="Tour" value={selectedTour} items={tours} getLabel={(tour) => `${tour.name} (${tour.tourId})`} onChange={handleTourChange} />
+          <Selector label="Tour" value={selectedTour} items={tours} getLabel={(tour) => `${tour.name} (${tour.tourId})${tour.status === TourStatus.CANCELLED ? ' · cancelled' : ''}`} onChange={handleTourChange} />
           <View style={styles.scopeGroup}>
             <Text style={styles.label}>Scope</Text>
             <View style={styles.segmented}>
@@ -296,13 +303,14 @@ export default function ArtifactsScreen({ onClose }: ArtifactsScreenProps) {
           {scope === 'ride' ? <Selector label="Ride" value={selectedRide} items={rides} getLabel={(ride) => `${ride.name} (${ride.date})`} onChange={(ride) => { setSelectedRide(ride); setManifest([]); }} /> : null}
         </View>
         {error ? <View style={styles.errorBanner}><Text style={styles.errorText}>{error}</Text></View> : null}
+        {isViewOnly ? <Text style={styles.muted}>This tour is cancelled. Uploaded files can be viewed but not changed.</Text> : null}
         {!tours.length ? <Text style={styles.empty}>No tours available.</Text> : null}
         {tours.length > 0 && configuredTypes.length === 0 ? <Text style={styles.empty}>No enabled artifact types are configured for this scope.</Text> : null}
         {isLoadingManifest ? <ActivityIndicator color={COLORS.primary} style={styles.loader} /> : null}
         {isDesktop && configuredTypes.length > 0 ? <View style={styles.tableHeader}><Text style={styles.headerCell}>Artifact</Text><Text style={styles.headerCell}>Title</Text><Text style={styles.headerCell}>Version</Text><Text style={styles.headerCell}>Size</Text><Text style={styles.headerCell}>Uploaded</Text><Text style={styles.headerCell}>Actions</Text></View> : null}
         {configuredTypes.map((config) => {
           const artifact = manifestById.get(config.configId);
-          return <ArtifactRow key={config.configId} artifactId={config.configId} title={config.description || config.configId} category={scope} artifact={artifact} status={rowStatus[config.configId]} errorMessage={rowErrors[config.configId]} isDesktop={isDesktop} onUpload={() => void handleUpload(config.configId)} onDelete={() => setDeleteTarget(config.configId)} onPreview={artifact?.downloadUrl ? () => void Linking.openURL(artifact.downloadUrl!) : undefined} />;
+          return <ArtifactRow key={config.configId} artifactId={config.configId} title={config.description || config.configId} category={scope} artifact={artifact} status={rowStatus[config.configId]} errorMessage={rowErrors[config.configId]} isDesktop={isDesktop} readOnly={isViewOnly} onUpload={() => void handleUpload(config.configId)} onDelete={() => setDeleteTarget(config.configId)} onPreview={artifact?.downloadUrl ? () => void Linking.openURL(artifact.downloadUrl!) : undefined} />;
         })}
       </ScrollView>
       <ConfirmDialog visible={Boolean(deleteTarget)} title="Delete artifact" message="This will remove the artifact and its metadata. Continue?" isSubmitting={isDeleting} onCancel={() => setDeleteTarget(null)} onConfirm={() => void handleDelete()} />
@@ -312,8 +320,8 @@ export default function ArtifactsScreen({ onClose }: ArtifactsScreenProps) {
 
 const styles = StyleSheet.create({
   container: { backgroundColor: COLORS.background, flex: 1 },
-  header: { alignItems: 'center', backgroundColor: COLORS.surface, borderBottomColor: COLORS.border, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', padding: 16 },
-  title: { color: COLORS.textPrimary, fontSize: 20, fontWeight: '700' },
+  header: { alignItems: 'center', backgroundColor: COLORS.surface, borderBottomColor: COLORS.border, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: HEADER_PADDING_BOTTOM },
+  title: { color: COLORS.textPrimary, fontSize: HEADER_TITLE_SIZE, fontWeight: '700' },
   closeButton: { padding: 4 },
   content: { maxWidth: 1280, padding: 16, width: '100%' },
   filters: { alignItems: 'flex-end', flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 16 },

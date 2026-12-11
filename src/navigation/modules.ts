@@ -14,9 +14,11 @@ import type { ComponentProps } from 'react';
 import { CommonActions } from '@react-navigation/native';
 import type { MaterialIcons } from '@expo/vector-icons';
 import { useAuth, AuthUser } from '../context/AuthContext';
-import { Permission, UserRole } from '../types/models';
+import { useTour } from '../context/TourContext';
+import { Permission, Tour, UserRole } from '../types/models';
 import { AppStackParamList } from '../types/navigation';
 import { hasPermission } from '../utils/permissions';
+import { isTourFeatureAvailable, TourFeature } from '../utils/tourSelection';
 
 export type ModuleIconName = ComponentProps<typeof MaterialIcons>['name'];
 
@@ -30,6 +32,8 @@ export interface ModuleEntry {
   icon: ModuleIconName;
   /** Sub-group label inside a section (e.g. "User management"). */
   group?: string;
+  /** Set when the entry is disabled for some tour statuses */
+  tourFeature?: TourFeature;
   isVisible: (user: AuthUser) => boolean;
   getTarget?: (user: AuthUser) => ModuleTarget;
 }
@@ -46,6 +50,8 @@ export interface VisibleModuleEntry {
   icon: ModuleIconName;
   group?: string;
   target: ModuleTarget;
+  /** Shown, but not usable with the selected tour */
+  disabled: boolean;
 }
 
 export interface VisibleModuleSection {
@@ -66,6 +72,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
     entries: [
       {
         id: 'ride-day',
+        tourFeature: 'rideDay',
         title: 'Ride Day',
         icon: 'directions-bike',
         isVisible: (user) =>
@@ -127,6 +134,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
       },
       {
         id: 'ride-status-management',
+        tourFeature: 'rideStatus',
         title: 'Ride status management',
         icon: 'route',
         isVisible: isAdministrator,
@@ -195,6 +203,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
       },
       {
         id: 'rider-exit',
+        tourFeature: 'riderExit',
         title: 'Rider exit',
         icon: 'exit-to-app',
         isVisible: can(Permission.RIDER_EXIT),
@@ -241,18 +250,19 @@ export interface VisibleModules {
 
 export function useVisibleModules(): VisibleModules {
   const { user } = useAuth();
+  const { tour } = useTour();
 
   return useMemo(() => {
-    const sections = user ? getVisibleModuleSections(user) : [];
+    const sections = user ? getVisibleModuleSections(user, tour) : [];
     const entries = sections.flatMap((section) => section.entries);
     return { sections, entries, hasHome: entries.length > 1 };
-  }, [user]);
+  }, [user, tour]);
 }
 
 /**
  * Sections and entries the user can reach. Empty sections are omitted.
  */
-export function getVisibleModuleSections(user: AuthUser): VisibleModuleSection[] {
+export function getVisibleModuleSections(user: AuthUser, tour: Tour | null): VisibleModuleSection[] {
   return MODULE_SECTIONS.map((section) => ({
     id: section.id,
     title: section.title,
@@ -264,6 +274,7 @@ export function getVisibleModuleSections(user: AuthUser): VisibleModuleSection[]
         icon: entry.icon,
         group: entry.group,
         target: entry.getTarget(user),
+        disabled: Boolean(entry.tourFeature) && !isTourFeatureAvailable(tour, entry.tourFeature!),
       }];
     }),
   })).filter((section) => section.entries.length > 0);

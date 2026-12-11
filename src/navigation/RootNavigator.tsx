@@ -10,7 +10,7 @@
  * See /memories/repo/spa-to-multiscreen-migration-plan.md (Phase 0).
  */
 
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../context/AuthContext';
@@ -27,13 +27,23 @@ import TourSelectionScreen from '../screens/tour/TourSelectionScreen';
  * Waits for the first tour resolution, asks for a tour when needed, and
  * remounts the app subtree whenever the tour context changes, so every
  * tour-scoped context, cache and screen starts fresh (at Home).
+ *
+ * The old subtree is unmounted for one render before the new one mounts.
+ * Swapped in a single render, the new navigator would take over the old
+ * navigation state and stay on the previous tour's screen.
  */
 function TourGate({ children }: { children: React.ReactNode }) {
   const { tour, needsSelection, isLoading } = useTour();
   const hasResolvedRef = useRef(false);
   if (!isLoading) hasResolvedRef.current = true;
 
-  if (!hasResolvedRef.current) {
+  const tourKey = tour?.tourId ?? 'no-tour';
+  const [mountedKey, setMountedKey] = useState(tourKey);
+  useEffect(() => {
+    setMountedKey(tourKey);
+  }, [tourKey]);
+
+  if (!hasResolvedRef.current || (!needsSelection && mountedKey !== tourKey)) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={COLORS.primary} />
@@ -43,7 +53,7 @@ function TourGate({ children }: { children: React.ReactNode }) {
   if (needsSelection) {
     return <TourSelectionScreen />;
   }
-  return <React.Fragment key={tour?.tourId ?? 'no-tour'}>{children}</React.Fragment>;
+  return <React.Fragment key={tourKey}>{children}</React.Fragment>;
 }
 
 export default function RootNavigator() {

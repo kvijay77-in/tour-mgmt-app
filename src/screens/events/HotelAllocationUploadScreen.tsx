@@ -22,7 +22,6 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../constants/colors';
 import { HOTEL_UPLOAD_MESSAGES } from '../../constants/eventMessages';
 import { CONFIG_TYPE, HOTEL_UPLOAD_PROCESSING_CONFIG_ID } from '../../constants/idCodes';
@@ -44,6 +43,7 @@ import { toLocalDateString } from '../../utils/eventActivity';
 import { logger } from '../../utils/logger';
 import RowErrorTable from '../../components/events/RowErrorTable';
 import StatusBanner from '../../components/events/StatusBanner';
+import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 const TAG = 'HotelAllocationUploadScreen';
 const POLL_INTERVAL_MS = 3_000;
@@ -138,7 +138,7 @@ async function refreshTodayStays(tourId: string): Promise<void> {
 }
 
 export default function HotelAllocationUploadScreen({ onClose }: HotelAllocationUploadScreenProps) {
-  const insets = useSafeAreaInsets();
+  const headerTop = useHeaderTopPadding();
   const { tour } = useTour();
   const { isOffline } = useOffline();
   const tourId = tour?.tourId;
@@ -300,7 +300,7 @@ export default function HotelAllocationUploadScreen({ onClose }: HotelAllocation
   const uploadDisabled = pickDisabled || !file;
 
   const header = (
-    <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
+    <View style={[styles.header, { paddingTop: headerTop }]}>
       <Text style={styles.headerTitle}>Upload hotel allocations</Text>
       <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" hitSlop={8} onPress={onClose}>
         <MaterialIcons name="close" size={24} color={COLORS.white} />
@@ -479,10 +479,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     flexDirection: 'row',
     gap: 8,
-    paddingBottom: 12,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     paddingHorizontal: 16,
   },
-  headerTitle: { color: COLORS.white, flex: 1, fontSize: 20, fontWeight: '700' },
+  headerTitle: { color: COLORS.white, flex: 1, fontSize: HEADER_TITLE_SIZE, fontWeight: '700' },
   content: { alignSelf: 'center', gap: 12, maxWidth: 960, padding: 16, paddingBottom: 32, width: '100%' },
   centered: { alignItems: 'center', flex: 1, gap: 12, justifyContent: 'center', padding: 24 },
   centeredText: { color: COLORS.textPrimary, fontSize: 15, textAlign: 'center' },

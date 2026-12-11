@@ -201,6 +201,7 @@ export interface GetCheckInsQuery {
 
 export interface GetToursQuery {
   status?: TourStatus;
+  includeCancelled?: boolean;
 }
 
 export interface UpdateRiderProfileRequest {

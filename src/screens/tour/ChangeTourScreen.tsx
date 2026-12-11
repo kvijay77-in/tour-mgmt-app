@@ -20,12 +20,14 @@ import { useSyncStatus } from '../../context/SyncStatusContext';
 import TourPicker from '../../components/tour/TourPicker';
 import { canViewAllTours } from '../../utils/permissions';
 import { Tour } from '../../types/models';
+import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 interface ChangeTourScreenProps {
   onClose: () => void;
 }
 
 export default function ChangeTourScreen({ onClose }: ChangeTourScreenProps) {
+  const headerTop = useHeaderTopPadding();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { tour, activeTours, preference, selectTour } = useTour();
@@ -41,7 +43,7 @@ export default function ChangeTourScreen({ onClose }: ChangeTourScreenProps) {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
+      <View style={[styles.header, { paddingTop: headerTop }]}>
         <TouchableOpacity onPress={onClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close">
           <MaterialIcons name="close" size={24} color={COLORS.white} />
         </TouchableOpacity>
@@ -60,7 +62,7 @@ export default function ChangeTourScreen({ onClose }: ChangeTourScreenProps) {
 
       <TourPicker
         activeTours={activeTours}
-        currentTourId={tour?.tourId ?? null}
+        currentTour={tour}
         preference={preference}
         canViewAllTours={canViewAllTours(user?.userRole)}
         confirmLabel="Use this tour"
@@ -81,14 +83,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 12,
-    paddingBottom: 12,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     backgroundColor: COLORS.primary,
   },
   closeButton: {
     padding: 4,
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: HEADER_TITLE_SIZE,
     fontWeight: '700',
     color: COLORS.white,
   },

@@ -1,7 +1,8 @@
 /**
  * TourChip — shows the current tour context in headers (Home, Dashboard,
- * SideNav), with a "Read-only" marker for non-active tours. When the user can
- * switch tours, tapping it opens "Change tour".
+ * SideNav), with the status of a tour that is not active and a "Read-only"
+ * marker when nothing can be changed. When the user can switch tours, tapping
+ * it opens "Change tour".
  */
 
 import React from 'react';
@@ -11,6 +12,7 @@ import { CommonActions } from '@react-navigation/native';
 import { COLORS } from '../../constants/colors';
 import { useTour } from '../../context/TourContext';
 import { navigationRef } from '../../navigation/navigationRef';
+import { TourStatus } from '../../types/models';
 
 /** Open the "Change tour" screen (works from inside and outside the app stack). */
 export function openChangeTour(): void {
@@ -30,9 +32,9 @@ export default function TourChip({ light = false, style }: TourChipProps) {
   if (!tour) return null;
 
   const textColor = light ? COLORS.white : COLORS.primary;
-  const label = isReadOnly
-    ? `${tour.name} · Read-only (${tour.status.toLowerCase()})`
-    : tour.name;
+  let label = tour.name;
+  if (isReadOnly) label = `${tour.name} · Read-only (${tour.status.toLowerCase()})`;
+  else if (tour.status !== TourStatus.ACTIVE) label = `${tour.name} · ${tour.status.toLowerCase()}`;
 
   const content = (
     <>
@@ -72,7 +74,7 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     gap: 4,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 2,
     borderRadius: 12,
     borderWidth: 1,
   },

@@ -20,6 +20,8 @@ export interface ArtifactRowProps {
   status?: ArtifactRowStatus;
   errorMessage?: string;
   isDesktop: boolean;
+  /** View only: no upload, replace or delete */
+  readOnly?: boolean;
   onUpload: () => void;
   onDelete: () => void;
   onPreview?: () => void;
@@ -71,7 +73,8 @@ function ArtifactActions({
   onUpload,
   onDelete,
   onPreview,
-}: Pick<ArtifactRowProps, 'artifact' | 'onUpload' | 'onDelete' | 'onPreview'> & { isUploading: boolean }) {
+  readOnly,
+}: Pick<ArtifactRowProps, 'artifact' | 'onUpload' | 'onDelete' | 'onPreview' | 'readOnly'> & { isUploading: boolean }) {
   return (
     <View style={styles.actions}>
       {artifact?.downloadUrl && onPreview ? (
@@ -83,14 +86,16 @@ function ArtifactActions({
           disabled={isUploading}
         />
       ) : null}
-      <ActionButton
-        accessibilityLabel={`${artifact ? 'Replace' : 'Upload'} ${artifact?.title || 'artifact'}`}
-        icon={artifact ? 'refresh' : 'upload'}
-        label={artifact ? 'Replace' : 'Upload'}
-        onPress={onUpload}
-        disabled={isUploading}
-      />
-      {artifact ? (
+      {!readOnly ? (
+        <ActionButton
+          accessibilityLabel={`${artifact ? 'Replace' : 'Upload'} ${artifact?.title || 'artifact'}`}
+          icon={artifact ? 'refresh' : 'upload'}
+          label={artifact ? 'Replace' : 'Upload'}
+          onPress={onUpload}
+          disabled={isUploading}
+        />
+      ) : null}
+      {artifact && !readOnly ? (
         <ActionButton
           accessibilityLabel={`Delete ${artifact.title || 'artifact'}`}
           icon="delete-outline"
@@ -111,6 +116,7 @@ export default function ArtifactRow({
   status = 'idle',
   errorMessage,
   isDesktop,
+  readOnly = false,
   onUpload,
   onDelete,
   onPreview,
@@ -139,6 +145,7 @@ export default function ArtifactRow({
           onUpload={onUpload}
           onDelete={onDelete}
           onPreview={onPreview}
+          readOnly={readOnly}
         />
         {status === 'error' && errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
       </View>
@@ -160,6 +167,7 @@ export default function ArtifactRow({
           onUpload={onUpload}
           onDelete={onDelete}
           onPreview={onPreview}
+          readOnly={readOnly}
         />
         {status === 'error' && errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
       </View>

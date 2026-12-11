@@ -55,7 +55,7 @@ import { getUtcToday } from '../../utils/eventWindows';
 import { nextIdPreview, resolveIdFormats } from '../../utils/idFormat';
 import { logger } from '../../utils/logger';
 import { hasPermission } from '../../utils/permissions';
-import { allowsEventWrites } from '../../utils/tourSelection';
+import { allowsApplicantWrites } from '../../utils/tourSelection';
 import ApplicantActionDialog from '../../components/events/ApplicantActionDialog';
 import ApplicantDetailPanel, {
   ApplicantStatusPill,
@@ -103,7 +103,7 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
   const tourId = tour?.tourId;
   const isAdministrator = user?.userRole === UserRole.ADMINISTRATOR;
   const canManage = user ? hasPermission(user.userRole, Permission.MANAGE_APPLICANTS) : false;
-  const canWrite = allowsEventWrites(tour);
+  const canWrite = allowsApplicantWrites(tour);
 
   const [data, setData] = useState<ScreenData>(EMPTY);
   const [isLoading, setIsLoading] = useState(true);
@@ -295,7 +295,12 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
           message={`The notification was about tour ${notificationTourId}. Change the tour to see its applicants.`}
         />
       ) : null}
-      {tour && !canWrite ? <StatusBanner kind="info" message="This tour is read-only." /> : null}
+      {tour && !canWrite ? (
+        <StatusBanner
+          kind="info"
+          message="Applications can be changed only while the tour is open. An Administrator sets this in Define/Update Tour."
+        />
+      ) : null}
       {!isLoading && !isOffline && !banner && canWrite && contexts.length === 0 ? (
         <StatusBanner
           kind="info"

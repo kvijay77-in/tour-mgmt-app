@@ -10,7 +10,6 @@ import {
   ActivityIndicator,
   TextInput,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontAwesome5, MaterialIcons, Entypo } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -42,6 +41,7 @@ import OfflineBanner from '../common/OfflineBanner';
 import NotificationBell from '../common/NotificationBell';
 import { useVisibleModules } from '../../navigation/modules';
 import { getLocalToday } from '../../utils/dates';
+import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../common/headerMetrics';
 
 function resolveTodayRideFromList(rides: Ride[]): Ride | null {
   const today = getLocalToday();
@@ -105,8 +105,8 @@ function getStageCounts(ride: Ride, checkIns: CheckIn[]): Record<string, number>
 }
 
 export default function DashboardTabsHeader() {
+  const headerTop = useHeaderTopPadding();
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
-  const insets = useSafeAreaInsets();
   const { tour, canChangeTour } = useTour();
   const { user } = useAuth();
   const { requestLogout, pendingCount, failedCount } = useSyncStatus();
@@ -378,7 +378,7 @@ export default function DashboardTabsHeader() {
   };
 
   return (
-    <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
+    <View style={[styles.header, { paddingTop: headerTop }]}>
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           {hasHome && (
@@ -725,18 +725,18 @@ export default function DashboardTabsHeader() {
 
 const styles = StyleSheet.create({
   tourChip: {
-    marginTop: 6,
+    marginTop: 2,
   },
   header: {
     paddingHorizontal: 12,
-    paddingBottom: 8,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     backgroundColor: COLORS.primary,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 2,
   },
   rideTitleButton: {
     flexDirection: 'row',
@@ -754,7 +754,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   rideTitle: {
-    fontSize: 20,
+    fontSize: HEADER_TITLE_SIZE,
     fontWeight: 'bold',
     color: COLORS.white,
     flexShrink: 1,
@@ -765,7 +765,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   menuButton: {
-    padding: 8,
+    padding: 4,
     borderRadius: 16,
   },
   menuCircleButton: {
@@ -777,7 +777,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   historicalWrap: {
-    marginBottom: 6,
+    marginBottom: 4,
   },
   historicalBadge: {
     alignSelf: 'flex-start',

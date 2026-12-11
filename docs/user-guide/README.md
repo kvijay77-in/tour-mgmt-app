@@ -1,6 +1,6 @@
 # Using the Tour Management app
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 This guide is for organizers and staff using the app during a tour. Your organizer decides which role and tours you can access. If a tile or action is missing, ask an Administrator to check your role and assignment.
 
@@ -33,7 +33,9 @@ Home shows only the tasks available to you: **Ride Day**, **Events**, **Hotels &
 
 ### Plan tours and rides
 
-Open **Define/Update Tour** to create or update a tour and its dated rides. The tour switch controls whether riders may self check-in as Quit Riding by default. Each ride has locked Start and Finish stages; add, edit, move or remove only the Pit Stops between them. Ride and stage Self check-in controls show the resulting Allowed/Not allowed value. Start also has a Self Not Riding switch, which applies only while the ride is Open. If the editor warns that stored Start/Finish stages are missing, duplicated or misplaced, saving is blocked; ask the backend administrator to correct the ride data. Use **Ride status management** to move a ride through its available states; a closed or historical ride is not open for new check-ins. During today's ride, use **Pit Stop management** in the ride menu to open or close an eligible pit stop.
+Open **Define/Update Tour** to create or update a tour and its dated rides. The tour switch controls whether riders may self check-in as Quit Riding by default. Each ride has locked Start and Finish stages; add, edit, move or remove only the Pit Stops between them. Ride and stage Self check-in controls show the resulting Allowed/Not allowed value. Start also has a Self Not Riding switch, which applies only while the ride is Open. If the editor warns that stored Start/Finish stages are missing, duplicated or misplaced, saving is blocked; ask the backend administrator to correct the ride data. **Tour status** is changed with the buttons below the status: **Open registration** (after provisioning), **Make Active**, **Mark Completed**, **Back to Planning** and **Cancel tour**. Each asks for confirmation, and completing or cancelling cannot be undone in the app. Turn on **Show cancelled** to see cancelled tours. While a tour is Open (or provisioned and still in Planning) you can plan rides, events, hotels, staff, files and messages, but check-ins, ride status, pit stops, rider exit and room allocation (upload or manual) wait until it is Active; their buttons are greyed out until then. **Change tour** lists Active and Open tours; turn on **Show all tours** for Planning or Completed ones. While there is an Open tour, you are asked to choose a tour at sign-in unless one is remembered. When no tour is Active or Open, use **Choose tour** on Home.
+
+Use **Ride status management** to move a ride through its available states; a closed or historical ride is not open for new check-ins. During today's ride, use **Pit Stop management** in the ride menu to open or close an eligible pit stop.
 
 ### Manage events, hotels and riders
 
@@ -41,9 +43,9 @@ Use **Event definitions** to set up activities, choose whether registration is r
 
 ### Register riders for a tour
 
-1. In **Define/Update Tour**, provision the planned tour and check the **ID formats**. They cannot change once the first ID is issued.
+1. In **Define/Update Tour**, provision the planned tour and check the **ID formats**. They cannot change once the first ID is issued. Choose this tour with **Change tour** → **Show all tours**.
 2. In **Event definitions**, create an event for **Applicants (registration)**. Put the pre-registration activity first, then add the decisions (for example accept, wait-list, reject), the tour-fee step, any add-on or roommate questions, withdrawal and Rider ID allocation.
-3. In the event's **Occurrences**, create one covering the registration period and **Start** it.
+3. In the event's **Occurrences**, create one covering the registration period and **Start** it. Then, in **Define/Update Tour**, select **Open registration**. Applications are accepted only while the tour is Open.
 4. Open **Applicants** to review applications. Select one or several, choose the decision and confirm. These records cannot be cancelled; correct a decision by choosing a new one.
 5. When fees are paid, mark them, then allocate Rider IDs. Failed items are listed with the reason.
 6. Under **Send reminders → Applicant activity**, tell applicants that a window is open or remind those who have not responded.
@@ -54,7 +56,7 @@ Use **Event definitions** to set up activities, choose whether registration is r
 
 ### Manage people, files and messages
 
-Under **Administration**, use **New user onboarding** to invite staff, **Enable / Disable user** to control access, **Modify user** to update an account, and **Delete user** only when removal is intended. Use **Tour assignments** to give staff the right tour, event and stage access. **Rider profile definitions** determines which rider details are collected and visible; restricted details are hidden from unauthorized users. **Artifacts** manages tour files and available ride-specific files. **Announce**, **Send reminders** and **Notification Rules** manage outgoing messages. Check the inbox for messages addressed to you.
+Under **Administration**, use **New user onboarding** to invite staff, **Enable / Disable user** to control access, **Modify user** to update an account, and **Delete user** only when removal is intended. Use **Tour assignments** to give staff the right tour, event and stage access. **Rider profile definitions** determines which rider details are collected and visible; restricted details are hidden from unauthorized users. **Artifacts** manages tour files and available ride-specific files (view only for a cancelled tour). **Announce**, **Send reminders** and **Notification Rules** manage outgoing messages. Check the inbox for messages addressed to you.
 
 > 📸 **Screenshot:** Tour setup, user onboarding and announcements
 

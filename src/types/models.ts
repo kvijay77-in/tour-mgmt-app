@@ -10,14 +10,19 @@
 
 /**
  * Tour status values
- * Flow: PLANNING → PROVISIONING → ACTIVE → COMPLETED → ARCHIVED
+ * Flow: PLANNING → PROVISIONING → OPEN → ACTIVE → COMPLETED → ARCHIVED
+ * CANCELLED can be set at any point. OPEN is the applicant registration period.
+ * The backend returns PLANNING, PROVISIONING and CANCELLED tours to
+ * ADMINISTRATOR only.
  */
 export enum TourStatus {
   PLANNING = 'PLANNING',
   PROVISIONING = 'PROVISIONING',
+  OPEN = 'OPEN',
   ACTIVE = 'ACTIVE',
   COMPLETED = 'COMPLETED',
   ARCHIVED = 'ARCHIVED',
+  CANCELLED = 'CANCELLED',
 }
 
 /**

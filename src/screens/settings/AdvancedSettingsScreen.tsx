@@ -8,7 +8,7 @@
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import {
@@ -24,6 +24,7 @@ import {
   saveSyncSettingOverrides,
 } from '../../services/sync/syncSettingsService';
 import { logger } from '../../utils/logger';
+import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 const TAG = 'AdvancedSettingsScreen';
 
@@ -48,6 +49,7 @@ function pickEditable(source: Record<UserEditableSyncSettingKey, number>): Draft
 }
 
 export default function AdvancedSettingsScreen({ onClose }: AdvancedSettingsScreenProps) {
+  const headerTop = useHeaderTopPadding();
   const orgSettings = useMemo(() => pickEditable(getOrgSyncSettings()), []);
   const [draft, setDraft] = useState<Draft>(() => pickEditable(getSyncSettings()));
   const [saved, setSaved] = useState<Draft>(() => pickEditable(getSyncSettings()));
@@ -102,7 +104,7 @@ export default function AdvancedSettingsScreen({ onClose }: AdvancedSettingsScre
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: headerTop }]}>
         <TouchableOpacity accessibilityLabel="Back" onPress={onClose} style={styles.backButton}>
           <MaterialIcons name="arrow-back" size={24} color={COLORS.textPrimary} />
         </TouchableOpacity>
@@ -185,14 +187,13 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: Platform.OS === 'ios' ? 56 : 28,
-    paddingBottom: 12,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     paddingHorizontal: 8,
     backgroundColor: COLORS.white,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderLight,
   },
-  backButton: { padding: 8 },
+  backButton: { padding: 6 },
   headerTitle: { flex: 1, fontSize: 18, fontWeight: '700', color: COLORS.textPrimary, textAlign: 'center' },
   headerSpacer: { width: 40 },
   content: { padding: 16, paddingBottom: 32 },

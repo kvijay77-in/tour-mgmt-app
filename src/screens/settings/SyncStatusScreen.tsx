@@ -39,6 +39,7 @@ import { OFFLINE_CACHE_ENABLED } from '../../services/offline/offlineDataService
 import { isNetworkError } from '../../services/api/apiClient';
 import { CheckInRequest } from '../../types/api';
 import { logger } from '../../utils/logger';
+import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 const TAG = 'SyncStatusScreen';
 const LIST_LIMIT = 200;
@@ -77,6 +78,7 @@ function describeCheckIn(request: CheckInRequest): string {
 }
 
 export default function SyncStatusScreen({ onClose }: SyncStatusScreenProps) {
+  const headerTop = useHeaderTopPadding();
   const { user } = useAuth();
   const { isOffline } = useOffline();
   const { getRiderDisplayName } = useNameDirectory();
@@ -300,7 +302,7 @@ export default function SyncStatusScreen({ onClose }: SyncStatusScreenProps) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: headerTop }]}>
         <TouchableOpacity accessibilityLabel="Back" onPress={onClose} style={styles.backButton}>
           <MaterialIcons name="arrow-back" size={24} color={COLORS.textPrimary} />
         </TouchableOpacity>
@@ -455,14 +457,13 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: Platform.OS === 'ios' ? 56 : 28,
-    paddingBottom: 12,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     paddingHorizontal: 8,
     backgroundColor: COLORS.white,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderLight,
   },
-  backButton: { padding: 8 },
+  backButton: { padding: 6 },
   headerTitle: { flex: 1, fontSize: 18, fontWeight: '700', color: COLORS.textPrimary, textAlign: 'center' },
   headerSpacer: { width: 40 },
   content: { padding: 16, paddingBottom: 32 },

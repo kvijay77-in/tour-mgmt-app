@@ -16,6 +16,7 @@ import {
   setCognitoUserEnabled,
 } from '../../services/auth/cognitoUserManagementService';
 import { logger } from '../../utils/logger';
+import { HEADER_PADDING_BOTTOM, HEADER_TITLE_SIZE, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 const TAG = 'UserEnableDisableScreen';
 
@@ -24,6 +25,7 @@ interface UserEnableDisableScreenProps {
 }
 
 export default function UserEnableDisableScreen({ onClose }: UserEnableDisableScreenProps) {
+  const headerTop = useHeaderTopPadding();
   const [users, setUsers] = useState<CognitoManagedUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmittingFor, setIsSubmittingFor] = useState<string | null>(null);
@@ -82,7 +84,7 @@ export default function UserEnableDisableScreen({ onClose }: UserEnableDisableSc
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: headerTop }]}>
         <View style={styles.headerTitleWrap}>
           <Text style={styles.title}>Enable / Disable User</Text>
           <Text style={styles.subtitle}>Choose a user and confirm account enable or disable action.</Text>
@@ -176,9 +178,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
   },
   header: {
-    paddingTop: 54,
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     backgroundColor: COLORS.white,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
@@ -191,12 +192,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 20,
+    fontSize: HEADER_TITLE_SIZE,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
   subtitle: {
-    marginTop: 4,
+    marginTop: 2,
     fontSize: 12,
     color: COLORS.textSecondary,
   },

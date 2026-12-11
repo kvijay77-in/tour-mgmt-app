@@ -20,12 +20,14 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { useAuth } from '../../context/AuthContext';
+import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 interface ChangePasswordScreenProps {
   onClose: () => void;
 }
 
 export default function ChangePasswordScreen({ onClose }: ChangePasswordScreenProps) {
+  const headerTop = useHeaderTopPadding();
   const { changePassword, isAuthenticating, error } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -71,7 +73,7 @@ export default function ChangePasswordScreen({ onClose }: ChangePasswordScreenPr
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: headerTop }]}>
         <TouchableOpacity onPress={onClose} style={styles.backButton}>
           <MaterialIcons name="arrow-back" size={24} color={COLORS.textPrimary} />
         </TouchableOpacity>
@@ -197,15 +199,14 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: Platform.OS === 'ios' ? 56 : 28,
-    paddingBottom: 12,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     paddingHorizontal: 8,
     backgroundColor: COLORS.white,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderLight,
   },
   backButton: {
-    padding: 8,
+    padding: 6,
   },
   headerTitle: {
     flex: 1,

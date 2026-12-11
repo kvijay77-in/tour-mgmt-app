@@ -1,74 +1,119 @@
 import { afterEach, describe, expect, it } from '@jest/globals';
-import { blockedWriteMessage, readOnlyTourMessage, setReadOnlyTour } from '../tourWriteGuard';
+import {
+  blockedWriteMessage,
+  readOnlyTourMessage,
+  rideDayBlockedMessage,
+  setGuardedTour,
+} from '../tourWriteGuard';
+
+const TOUR = 'TOT-2027';
+const BASE = `/v1/tours/${TOUR}`;
+const PROVISIONED = '2026-11-01T00:00:00Z';
+const RECORDS = `${BASE}/events/EVT-REG/occurrences/EVT-REG%232026-12-01%231/records`;
+const APPLICANT_REMINDER = { tourId: TOUR, reminderType: 'APPLICANT_ACTIVITY' };
+
+const RIDE_DAY: [string, string][] = [
+  ['POST', `${BASE}/checkins`],
+  ['POST', `${BASE}/rides/RIDE001/checkins/C1/cancel`],
+  ['POST', `${BASE}/rides/open`],
+  ['POST', `${BASE}/rides/start`],
+  ['POST', `${BASE}/rides/RIDE001/close`],
+  ['POST', `${BASE}/rides/RIDE001/stages/1/pitstop/open`],
+  ['POST', `${BASE}/rides/RIDE001/stages/1/pitstop/close`],
+  ['POST', `${BASE}/riders/R1/exit`],
+  ['POST', `${BASE}/riders/R1/exit/cancel`],
+  ['POST', `${BASE}/riders/R1/baggage/release`],
+];
+
+const PREPARATION_WRITES: [string, string][] = [
+  ['POST', `${BASE}/rides`],
+  ['PUT', `${BASE}/rides/RIDE001`],
+  ['POST', `${BASE}/events`],
+  ['POST', RECORDS],
+  ['POST', `${RECORDS}/REC1/cancel`],
+  ['POST', `${BASE}/hotels`],
+  ['PUT', `${BASE}/hotelstays/2026-12-20/R1`],
+  ['POST', `${BASE}/users`],
+  ['POST', `${BASE}/artifacts/presign`],
+  ['DELETE', `${BASE}/rides/RIDE001/artifacts/ROUTE`],
+];
 
 describe('tourWriteGuard', () => {
-  afterEach(() => setReadOnlyTour(null));
+  afterEach(() => setGuardedTour(null));
 
-  it('allows everything when no tour is read-only', () => {
-    expect(blockedWriteMessage('POST', '/v1/tours/TOT-2025/checkins')).toBeNull();
-    expect(readOnlyTourMessage('TOT-2025')).toBeNull();
+  it('allows everything when no tour is guarded', () => {
+    for (const [method, path] of [...RIDE_DAY, ...PREPARATION_WRITES]) {
+      expect(blockedWriteMessage(method, path)).toBeNull();
+    }
+    expect(readOnlyTourMessage(TOUR)).toBeNull();
+    expect(rideDayBlockedMessage(TOUR)).toBeNull();
+  });
+
+  describe.each([
+    ['OPEN', { tourId: TOUR, status: 'OPEN', provisionedAt: PROVISIONED }],
+    ['provisioned PLANNING', { tourId: TOUR, status: 'PLANNING', provisionedAt: PROVISIONED }],
+  ])('on an %s tour', (_label, tour) => {
+    it.each(RIDE_DAY)('blocks the ride-day action %s %s', (method, path) => {
+      setGuardedTour(tour);
+      expect(blockedWriteMessage(method, path)).toMatch(/once the tour is active/);
+    });
+
+    it.each(PREPARATION_WRITES)('allows %s %s', (method, path) => {
+      setGuardedTour(tour);
+      expect(blockedWriteMessage(method, path)).toBeNull();
+    });
+
+    it('allows announcements and event capture, but not check-in capture', () => {
+      setGuardedTour(tour);
+      expect(blockedWriteMessage('POST', '/v1/notifications', { tourId: TOUR })).toBeNull();
+      expect(readOnlyTourMessage(TOUR)).toBeNull();
+      expect(rideDayBlockedMessage(TOUR)).toMatch(/once the tour is active/);
+      expect(rideDayBlockedMessage('TOT-2026')).toBeNull();
+    });
+  });
+
+  it('sends applicant reminders on an OPEN tour only', () => {
+    setGuardedTour({ tourId: TOUR, status: 'OPEN', provisionedAt: PROVISIONED });
+    expect(blockedWriteMessage('POST', '/v1/notifications/reminders', APPLICANT_REMINDER)).toBeNull();
+    setGuardedTour({ tourId: TOUR, status: 'PLANNING', provisionedAt: PROVISIONED });
+    expect(blockedWriteMessage('POST', '/v1/notifications/reminders', APPLICANT_REMINDER)).toMatch(/open/);
+  });
+
+  it('allows only ride definitions on an unprovisioned PLANNING tour', () => {
+    setGuardedTour({ tourId: TOUR, status: 'PLANNING' });
+    expect(blockedWriteMessage('POST', `${BASE}/rides`)).toBeNull();
+    expect(blockedWriteMessage('PUT', `${BASE}/rides/RIDE001`)).toBeNull();
+    expect(blockedWriteMessage('POST', `${BASE}/rides/open`)).toMatch(/read-only/);
+    expect(blockedWriteMessage('POST', RECORDS)).toMatch(/read-only/);
+    expect(blockedWriteMessage('POST', '/v1/notifications/reminders', APPLICANT_REMINDER)).toMatch(/read-only/);
   });
 
   describe('with a read-only tour', () => {
-    const readOnly = () => setReadOnlyTour({ tourId: 'TOT-2025', status: 'COMPLETED' });
+    const readOnly = () => setGuardedTour({ tourId: TOUR, status: 'COMPLETED', provisionedAt: PROVISIONED });
 
-    it('blocks writes under the tour path', () => {
+    it.each([...RIDE_DAY, ...PREPARATION_WRITES])('blocks %s %s', (method, path) => {
       readOnly();
-      expect(blockedWriteMessage('POST', '/v1/tours/TOT-2025/checkins')).toMatch(/read-only/);
-      expect(blockedWriteMessage('PUT', '/v1/tours/TOT-2025/hotels/H1')).toMatch(/read-only/);
-      expect(blockedWriteMessage('DELETE', '/v1/tours/TOT-2025/events/E1?x=1')).toMatch(/read-only/);
+      expect(blockedWriteMessage(method, `${path}?x=1`)).toMatch(/read-only/);
     });
 
     it('allows reads, other tours and tour administration', () => {
       readOnly();
-      expect(blockedWriteMessage('GET', '/v1/tours/TOT-2025/checkins')).toBeNull();
+      expect(blockedWriteMessage('GET', `${BASE}/checkins`)).toBeNull();
       expect(blockedWriteMessage('POST', '/v1/tours/TOT-2026/checkins')).toBeNull();
-      expect(blockedWriteMessage('POST', '/v1/tours/TOT-20250/checkins')).toBeNull();
-      expect(blockedWriteMessage('PUT', '/v1/tours', { tourId: 'TOT-2025' })).toBeNull();
-      expect(blockedWriteMessage('PUT', '/v1/tours/TOT-2025/provision')).toBeNull();
-      expect(blockedWriteMessage('POST', '/v1/tours/TOT-2025/archive')).toBeNull();
-      expect(blockedWriteMessage('POST', '/v1/notifications/devices', { tourId: 'TOT-2025' })).toBeNull();
+      expect(blockedWriteMessage('POST', `/v1/tours/${TOUR}0/checkins`)).toBeNull();
+      expect(blockedWriteMessage('PUT', '/v1/tours', { tourId: TOUR })).toBeNull();
+      expect(blockedWriteMessage('PUT', `${BASE}/provision`)).toBeNull();
+      expect(blockedWriteMessage('POST', `${BASE}/archive`)).toBeNull();
+      expect(blockedWriteMessage('POST', '/v1/notifications/devices', { tourId: TOUR })).toBeNull();
     });
 
-    it('blocks notifications sent for the read-only tour', () => {
+    it('blocks notifications and local capture for that tour only', () => {
       readOnly();
-      expect(blockedWriteMessage('POST', '/v1/notifications', { tourId: 'TOT-2025' })).toMatch(/read-only/);
-      expect(blockedWriteMessage('POST', '/v1/notifications/reminders', { tourId: 'TOT-2025' })).toMatch(/read-only/);
+      expect(blockedWriteMessage('POST', '/v1/notifications', { tourId: TOUR })).toMatch(/read-only/);
       expect(blockedWriteMessage('POST', '/v1/notifications', { tourId: 'TOT-2026' })).toBeNull();
-    });
-
-    it('blocks local capture for the read-only tour only', () => {
-      readOnly();
-      expect(readOnlyTourMessage('TOT-2025')).toMatch(/completed/);
+      expect(readOnlyTourMessage(TOUR)).toMatch(/completed/);
+      expect(rideDayBlockedMessage(TOUR)).toMatch(/completed/);
       expect(readOnlyTourMessage('TOT-2026')).toBeNull();
-    });
-  });
-
-  describe('applicant registration', () => {
-    const records = '/v1/tours/TOT-2027/events/EVT-REG/occurrences/EVT-REG%232026-12-01%231/records';
-    const reminder = { tourId: 'TOT-2027', reminderType: 'APPLICANT_ACTIVITY' };
-
-    it('allows event writes on a provisioned planning tour only', () => {
-      setReadOnlyTour({ tourId: 'TOT-2027', status: 'PLANNING', provisionedAt: '2026-11-01T00:00:00Z' });
-      expect(blockedWriteMessage('POST', '/v1/tours/TOT-2027/events')).toBeNull();
-      expect(blockedWriteMessage('PUT', '/v1/tours/TOT-2027/events/EVT-REG')).toBeNull();
-      expect(blockedWriteMessage('POST', records)).toBeNull();
-      expect(blockedWriteMessage('POST', '/v1/notifications/reminders', reminder)).toBeNull();
-      expect(blockedWriteMessage('POST', '/v1/tours/TOT-2027/checkins')).toMatch(/read-only/);
-      expect(blockedWriteMessage('PUT', '/v1/tours/TOT-2027/hotels/H1')).toMatch(/read-only/);
-      expect(blockedWriteMessage('POST', '/v1/tours/TOT-2027/eventsX')).toMatch(/read-only/);
-      expect(blockedWriteMessage('POST', '/v1/notifications', { tourId: 'TOT-2027' })).toMatch(/read-only/);
-    });
-
-    it('blocks event writes before the tour is provisioned', () => {
-      setReadOnlyTour({ tourId: 'TOT-2027', status: 'PLANNING' });
-      expect(blockedWriteMessage('POST', records)).toMatch(/read-only/);
-      expect(blockedWriteMessage('POST', '/v1/notifications/reminders', reminder)).toMatch(/read-only/);
-    });
-
-    it('keeps a completed tour fully read-only', () => {
-      setReadOnlyTour({ tourId: 'TOT-2027', status: 'COMPLETED', provisionedAt: '2026-11-01T00:00:00Z' });
-      expect(blockedWriteMessage('POST', records)).toMatch(/read-only/);
     });
   });
 });

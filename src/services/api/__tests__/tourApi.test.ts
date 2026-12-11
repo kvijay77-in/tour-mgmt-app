@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { extractActiveTours } from '../tourApi';
+import { apiClient } from '../apiClient';
+import { extractActiveTours, listTours } from '../tourApi';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -22,5 +23,18 @@ describe('extractActiveTours', () => {
     expect(extractActiveTours({ tours: [], count: 0 })).toEqual([]);
     expect(extractActiveTours(null)).toEqual([]);
     expect(extractActiveTours({ tours: [{ name: 'no id' }] })).toEqual([]);
+  });
+});
+
+describe('listTours', () => {
+  it('asks for cancelled tours only when requested', async () => {
+    const get = jest.spyOn(apiClient, 'get').mockResolvedValue({ success: true, data: { tours: [] }, timestamp: '' });
+    await listTours();
+    await listTours(undefined, { includeCancelled: true });
+    expect(get.mock.calls.map(([, options]) => options)).toEqual([
+      { params: {} },
+      { params: { includeCancelled: 'true' } },
+    ]);
+    get.mockRestore();
   });
 });

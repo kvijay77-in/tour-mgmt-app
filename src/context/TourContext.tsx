@@ -6,27 +6,30 @@
  * can start offline) and resolves the tour context:
  * - one active tour: used directly (single-tour behaviour);
  * - several: the user's remembered tour (last choice / default) is used while
- *   still valid, otherwise the user must pick one (needsSelection).
+ *   still valid, otherwise the user must pick one (needsSelection). For tour
+ *   managers an OPEN tour counts as a further choice.
  * The provider mounts on every sign-in, so these rules run at every sign-in.
  *
- * Tour managers (ADMINISTRATOR / SUPER_USER) may also pick a PLANNING or
- * COMPLETED tour; the app is then read-only (isReadOnly).
+ * Tour managers (ADMINISTRATOR / SUPER_USER) may also pick a PLANNING, OPEN or
+ * COMPLETED tour. What can be changed then depends on the status
+ * (tourSelection.ts, tourWriteGuard.ts).
  *
  * All tour-scoped API calls use the tourId from this context.
  * See docs/design/tour-setup.md § Tour context.
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Tour } from '../types/models';
+import { Tour, TourStatus } from '../types/models';
 import {
   loadActiveTours,
+  loadOpenTours,
   loadTour,
   OFFLINE_CACHE_ENABLED,
   OfflineDataUnavailableError,
 } from '../services/offline/offlineDataService';
 import { saveCachedTour } from '../services/database/tourStore';
 import { ApiError, isNetworkError } from '../services/api/apiClient';
-import { setReadOnlyTour } from '../services/api/tourWriteGuard';
+import { setGuardedTour } from '../services/api/tourWriteGuard';
 import {
   ASK_EVERY_TIME,
   loadTourPreference,
@@ -65,7 +68,7 @@ interface TourContextValue {
   activeTours: Tour[];
   /** True when the user must pick a tour before using the app */
   needsSelection: boolean;
-  /** True when the selected tour is not ACTIVE: no changes allowed */
+  /** True when nothing can be changed on the selected tour */
   isReadOnly: boolean;
   /** How the tour is chosen at the next sign-in (this user, this device) */
   preference: TourPreference;
@@ -178,9 +181,11 @@ export function TourProvider({ children }: TourProviderProps) {
       const savedPreference = username ? await loadTourPreference(username) : ASK_EVERY_TIME;
       const currentTourId = tourIdRef.current;
       const keep = [currentTourId, savedPreference.tourId].filter((id): id is string => Boolean(id));
-      const { data: tours } = await loadActiveTours(keep);
+      const { data: tours, fromCache } = await loadActiveTours(keep);
+      // Skipped when the active list came from the cache: the server is unreachable.
+      const openTours = isTourManager && !fromCache ? await loadOpenTours() : [];
 
-      const input = { activeTours: tours, preference: savedPreference, canViewAllTours: isTourManager, currentTourId };
+      const input = { activeTours: tours, openTours, preference: savedPreference, canViewAllTours: isTourManager, currentTourId };
       const lookups: Record<string, TourLookup> = {};
       for (const tourId of tourIdsToLookUp(input)) {
         lookups[tourId] = await lookUpTour(tourId);
@@ -230,7 +235,7 @@ export function TourProvider({ children }: TourProviderProps) {
       }
     }
 
-    if (OFFLINE_CACHE_ENABLED && isTourReadOnly(next)) {
+    if (OFFLINE_CACHE_ENABLED && next.status !== TourStatus.ACTIVE) {
       // A tour manager's non-active tour: keep it on the device to resume offline.
       await saveCachedTour(next).catch((err: unknown) => logger.warn(TAG, 'Unable to cache selected tour', err));
     }
@@ -249,9 +254,9 @@ export function TourProvider({ children }: TourProviderProps) {
 
   // Keep the API write guard in step with the selected tour.
   useEffect(() => {
-    setReadOnlyTour(tour && isReadOnly ? tour : null);
-    return () => setReadOnlyTour(null);
-  }, [tour, isReadOnly]);
+    setGuardedTour(tour && tour.status !== TourStatus.ACTIVE ? tour : null);
+    return () => setGuardedTour(null);
+  }, [tour]);
 
   const value = useMemo<TourContextValue>(() => ({
     tour,

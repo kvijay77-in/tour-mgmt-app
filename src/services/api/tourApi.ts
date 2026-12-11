@@ -86,13 +86,17 @@ export async function getTourById(tourId: string): Promise<Tour | null> {
 }
 
 /**
- * List all tours, optionally filtered by status.
+ * List all tours, optionally filtered by status. Cancelled tours are left out
+ * unless `includeCancelled` is set (honoured for Administrators only) or the
+ * status filter is CANCELLED.
  */
 export async function listTours(
   status?: string,
+  options: { includeCancelled?: boolean } = {},
 ): Promise<Tour[]> {
   const params: Record<string, string> = {};
   if (status) params.status = status;
+  if (options.includeCancelled) params.includeCancelled = 'true';
 
   const response = await apiClient.get<unknown>(`${TOURS_PATH}`, { params });
   return extractTours(response.data);

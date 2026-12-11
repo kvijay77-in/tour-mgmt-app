@@ -10,7 +10,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { NotificationCategory, NotificationRule, NotificationTarget, UpsertNotificationRuleRequest } from '../../types/api';
@@ -28,6 +27,7 @@ import {
   isNotificationCategory,
   isNotificationPriority,
 } from '../../utils/notificationRuleForm';
+import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 interface NotificationRulesScreenProps {
   onClose: () => void;
@@ -155,7 +155,7 @@ function validateForm(form: RuleFormState, limits: NotificationLimits): string |
 }
 
 export default function NotificationRulesScreen({ onClose }: NotificationRulesScreenProps) {
-  const insets = useSafeAreaInsets();
+  const headerTop = useHeaderTopPadding();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
   const [rules, setRules] = useState<NotificationRule[]>([]);
@@ -256,7 +256,7 @@ export default function NotificationRulesScreen({ onClose }: NotificationRulesSc
   };
 
   return (
-    <View style={[styles.container, { paddingTop: Math.max(insets.top, 12) }]}>
+    <View style={[styles.container, { paddingTop: headerTop }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.iconButton} onPress={onClose} accessibilityLabel="Close notification rules">
           <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
     paddingHorizontal: 12,
-    paddingBottom: 10,
+    paddingBottom: HEADER_PADDING_BOTTOM,
   },
   iconButton: {
     width: 36,

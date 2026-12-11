@@ -8,11 +8,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/colors';
 import { useNotifications } from '../../context/NotificationContext';
 import { NotificationItem } from '../../types/api';
+import { HEADER_PADDING_BOTTOM, useHeaderTopPadding } from '../../components/common/headerMetrics';
 
 interface NotificationsScreenProps {
   onClose: () => void;
@@ -25,7 +25,7 @@ function formatTimeLabel(value: string): string {
 }
 
 export default function NotificationsScreen({ onClose }: NotificationsScreenProps) {
-  const insets = useSafeAreaInsets();
+  const headerTop = useHeaderTopPadding();
   const { items, unreadCount, isLoading, isBackendAvailable, refresh, markAllRead, openTarget } = useNotifications();
   const isEmpty = items.length === 0;
   const title = useMemo(() => (
@@ -49,7 +49,7 @@ export default function NotificationsScreen({ onClose }: NotificationsScreenProp
   );
 
   return (
-    <View style={[styles.container, { paddingTop: Math.max(insets.top, 12) }]}>
+    <View style={[styles.container, { paddingTop: headerTop }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={onClose} style={styles.headerIconButton} accessibilityLabel="Close notifications">
           <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingBottom: 10,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },

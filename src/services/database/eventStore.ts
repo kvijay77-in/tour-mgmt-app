@@ -5,7 +5,7 @@
  * is held in memory for the browser session only (see database.web.ts).
  */
 
-import { getDatabase, registerSessionMemoryReset, USE_SESSION_MEMORY } from './database';
+import { getDatabase, registerSessionMemoryReset, USE_SESSION_MEMORY, withWriteTransaction } from './database';
 import {
   ActivityOverride,
   BaggageStatus,
@@ -56,18 +56,6 @@ function parseJson<T>(value: unknown, fallback: T): T {
   }
 }
 
-async function inTransaction(work: () => Promise<void>): Promise<void> {
-  const db = await getDatabase();
-  await db.execAsync('BEGIN IMMEDIATE TRANSACTION;');
-  try {
-    await work();
-    await db.execAsync('COMMIT;');
-  } catch (error) {
-    await db.execAsync('ROLLBACK;');
-    throw error;
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Event definitions
 // ---------------------------------------------------------------------------
@@ -82,7 +70,7 @@ export async function replaceEvents(events: EventDefinition[]): Promise<void> {
 
   const db = await getDatabase();
 
-  await inTransaction(async () => {
+  await withWriteTransaction(async () => {
     await db.runAsync('DELETE FROM events');
     for (const event of events) {
       await writeEvent(event);
@@ -182,7 +170,7 @@ export async function replaceOccurrences(occurrences: EventOccurrence[]): Promis
   }
 
   const db = await getDatabase();
-  await inTransaction(async () => {
+  await withWriteTransaction(async () => {
     await db.runAsync('DELETE FROM event_occurrences');
     for (const occurrence of occurrences) {
       await writeOccurrence(occurrence);
@@ -308,7 +296,7 @@ export async function replaceRiderBaggageStatuses(statuses: RiderBaggageStatus[]
 
   const db = await getDatabase();
   const now = new Date().toISOString();
-  await inTransaction(async () => {
+  await withWriteTransaction(async () => {
     await db.runAsync('DELETE FROM rider_baggage_status');
     for (const status of statuses) {
       await db.runAsync(

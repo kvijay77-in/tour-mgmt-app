@@ -31,10 +31,11 @@ import { navigateToModuleAction, useVisibleModules } from '../../navigation/modu
 import { describeUnexpectedEventError } from '../../services/api/eventsApi';
 import { createHotel, listHotels, listStaysByHotel, updateHotel } from '../../services/api/hotelsApi';
 import { UpdateHotelRequest } from '../../types/api';
-import { Hotel, RoomAllocation } from '../../types/models';
+import { Hotel, RoomAllocation, TourStatus } from '../../types/models';
 import { AppStackParamList } from '../../types/navigation';
 import { isValidDateString, toLocalDateString } from '../../utils/eventActivity';
 import { logger } from '../../utils/logger';
+import { isTourFeatureAvailable } from '../../utils/tourSelection';
 import EventScreenHeader from '../../components/events/EventScreenHeader';
 import StatusBanner from '../../components/events/StatusBanner';
 
@@ -142,6 +143,9 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
   const [riderInputError, setRiderInputError] = useState<string | null>(null);
 
   const actionsDisabled = isOffline;
+  const allocationDisabled = actionsDisabled || !isTourFeatureAvailable(tour, 'hotelAllocation');
+  // A completed tour keeps the night picker, to look back at its rooms.
+  const nightDisabled = actionsDisabled || (allocationDisabled && tour?.status !== TourStatus.COMPLETED);
   const selectedHotel = hotels.find((hotel) => hotel.hotelId === selectedHotelId) ?? null;
   const validStayDate = isValidDateString(stayDate);
 
@@ -431,11 +435,11 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
             <Text style={styles.label}>Night (YYYY-MM-DD)</Text>
             <TextInput
               accessibilityLabel="Stay date"
-              editable={!actionsDisabled}
+              editable={!nightDisabled}
               onChangeText={setStayDate}
               placeholder="2026-02-12"
               placeholderTextColor={COLORS.textDisabled}
-              style={[styles.input, !validStayDate && styles.inputError]}
+              style={[styles.input, !validStayDate && styles.inputError, nightDisabled && styles.disabled]}
               value={stayDate}
             />
             {!validStayDate ? <Text style={styles.errorText}>Enter a valid date as YYYY-MM-DD.</Text> : null}
@@ -446,7 +450,7 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
               <TextInput
                 accessibilityLabel="Rider ID to allocate"
                 autoCapitalize="characters"
-                editable={!actionsDisabled}
+                editable={!allocationDisabled}
                 onChangeText={(value) => {
                   setRiderInput(value);
                   setRiderInputError(null);
@@ -454,14 +458,14 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
                 onSubmitEditing={allocateRider}
                 placeholder="R57"
                 placeholderTextColor={COLORS.textDisabled}
-                style={[styles.input, styles.flexInput, riderInputError ? styles.inputError : null]}
+                style={[styles.input, styles.flexInput, riderInputError ? styles.inputError : null, allocationDisabled && styles.disabled]}
                 value={riderInput}
               />
               <TouchableOpacity
                 accessibilityRole="button"
-                disabled={actionsDisabled || !validStayDate || !riderInput.trim()}
+                disabled={allocationDisabled || !validStayDate || !riderInput.trim()}
                 onPress={allocateRider}
-                style={[styles.smallButton, (actionsDisabled || !validStayDate || !riderInput.trim()) && styles.disabled]}
+                style={[styles.smallButton, (allocationDisabled || !validStayDate || !riderInput.trim()) && styles.disabled]}
               >
                 <Text style={styles.smallButtonText}>Allocate…</Text>
               </TouchableOpacity>
@@ -485,7 +489,7 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
               <TouchableOpacity
                 accessibilityLabel={`Adjust allocation for ${getRiderDisplayName(stay.riderId).name} ${stay.riderId}`}
                 accessibilityRole="button"
-                disabled={actionsDisabled}
+                disabled={allocationDisabled}
                 key={stay.riderId}
                 onPress={() => openAdjust(stay.riderId)}
                 style={styles.stayRow}
@@ -497,7 +501,7 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
                   ) : null}
                 </View>
                 {stay.source ? <Text style={styles.sourceBadge}>{stay.source === 'UPLOAD' ? 'Upload' : 'Manual'}</Text> : null}
-                <MaterialIcons name="chevron-right" size={22} color={COLORS.textSecondary} />
+                <MaterialIcons name="chevron-right" size={22} color={allocationDisabled ? COLORS.textDisabled : COLORS.textSecondary} />
               </TouchableOpacity>
             ))}
           </View>
@@ -542,12 +546,16 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
           />
         ) : null}
 
+        {tour && !isTourFeatureAvailable(tour, 'hotelAllocation') ? (
+          <StatusBanner kind="info" message="Room allocation and allocation upload are available only while the tour is active." />
+        ) : null}
+
         <View style={styles.toolbar}>
           <TouchableOpacity
             accessibilityRole="button"
-            disabled={actionsDisabled || !tourId}
+            disabled={allocationDisabled || !tourId}
             onPress={() => navigation.navigate('HotelAllocationUpload')}
-            style={[styles.toolbarButton, (actionsDisabled || !tourId) && styles.disabled]}
+            style={[styles.toolbarButton, (allocationDisabled || !tourId) && styles.disabled]}
           >
             <MaterialIcons name="upload-file" size={18} color={COLORS.primary} />
             <Text style={styles.toolbarButtonText}>Upload allocations</Text>

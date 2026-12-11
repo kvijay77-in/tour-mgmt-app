@@ -11,7 +11,8 @@
  * See /memories/repo/spa-to-multiscreen-migration-plan.md (Phase 1, Phase 2).
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { createNativeStackNavigator, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppStackParamList } from '../types/navigation';
@@ -21,7 +22,8 @@ import { UserRole } from '../types/models';
 import { DESKTOP_MIN_WIDTH } from '../constants/layout';
 import HomeScreen from '../screens/home/HomeScreen';
 import SideNav from '../components/common/SideNav';
-import { useVisibleModules } from './modules';
+import { resetToModuleAction, useVisibleModules } from './modules';
+import { isTourFeatureAvailable, TourFeature } from '../utils/tourSelection';
 import RideInfoScreen from '../screens/dashboard/RideInfoScreen';
 import MainTabNavigator from './MainTabNavigator';
 import { RideSessionProvider } from '../context/RideSessionContext';
@@ -36,6 +38,7 @@ import UserEnableDisableScreen from '../screens/admin/UserEnableDisableScreen';
 import UserDeleteScreen from '../screens/admin/UserDeleteScreen';
 import UserModifyScreen from '../screens/admin/UserModifyScreen';
 import TourManagementScreen from '../screens/admin/TourManagementScreen';
+import { rideDayBlockedMessage } from '../services/api/tourWriteGuard';
 import EventsHomeScreen from '../screens/events/EventsHomeScreen';
 import EventDefinitionListScreen from '../screens/events/EventDefinitionListScreen';
 import EventDefinitionEditorScreen from '../screens/events/EventDefinitionEditorScreen';
@@ -62,6 +65,26 @@ import { Permission } from '../types/models';
 import { canUseAdvancedSettings, hasPermission } from '../utils/permissions';
 
 const Stack = createNativeStackNavigator<AppStackParamList>();
+
+/**
+ * Keeps a screen unmounted (so it makes no API calls) while the selected tour
+ * does not allow it, and returns to Home once the screen is in front: after a
+ * tour switch, a status change or a notification tap.
+ */
+function TourFeatureGate({ feature, children }: { feature: TourFeature; children: React.ReactNode }) {
+  const { tour } = useTour();
+  const navigation = useNavigation();
+  const isFocused = useIsFocused();
+  const available = isTourFeatureAvailable(tour, feature);
+
+  useEffect(() => {
+    if (!available && isFocused) {
+      navigation.dispatch(resetToModuleAction({ route: 'Home', params: undefined }));
+    }
+  }, [available, isFocused, navigation]);
+
+  return available ? <>{children}</> : null;
+}
 
 function RideInfoRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'RideInfo'>) {
   return <RideInfoScreen ride={route.params.ride} onClose={() => navigation.goBack()} />;
@@ -91,10 +114,13 @@ function RideStatusManagementRoute({ navigation }: NativeStackScreenProps<AppSta
   const { tour } = useTour();
   if (!tour) return null;
   return (
-    <RideStatusManagementScreen
-      tourId={tour.tourId}
-      onClose={() => navigation.goBack()}
-    />
+    <TourFeatureGate feature="rideStatus">
+      <RideStatusManagementScreen
+        tourId={tour.tourId}
+        blockedMessage={rideDayBlockedMessage(tour.tourId)}
+        onClose={() => navigation.goBack()}
+      />
+    </TourFeatureGate>
   );
 }
 
@@ -197,21 +223,31 @@ function HotelManagementRoute({ navigation }: NativeStackScreenProps<AppStackPar
 }
 
 function HotelAllocationUploadRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'HotelAllocationUpload'>) {
-  return <HotelAllocationUploadScreen onClose={() => navigation.goBack()} />;
+  return (
+    <TourFeatureGate feature="hotelAllocation">
+      <HotelAllocationUploadScreen onClose={() => navigation.goBack()} />
+    </TourFeatureGate>
+  );
 }
 
 function HotelAllocationAdjustRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'HotelAllocationAdjust'>) {
   return (
-    <HotelAllocationAdjustScreen
-      riderId={route.params.riderId}
-      stayDate={route.params.stayDate}
-      navigation={navigation}
-    />
+    <TourFeatureGate feature="hotelAllocation">
+      <HotelAllocationAdjustScreen
+        riderId={route.params.riderId}
+        stayDate={route.params.stayDate}
+        navigation={navigation}
+      />
+    </TourFeatureGate>
   );
 }
 
 function RiderExitRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'RiderExit'>) {
-  return <RiderExitScreen navigation={navigation} />;
+  return (
+    <TourFeatureGate feature="riderExit">
+      <RiderExitScreen navigation={navigation} />
+    </TourFeatureGate>
+  );
 }
 
 function TourUserAssignmentRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'TourUserAssignment'>) {
@@ -252,9 +288,11 @@ function AppStack() {
       <Stack.Screen name="Home" component={HomeScreen} />
       <Stack.Screen name="MainTabs">
         {() => (
-          <RideSessionProvider>
-            <MainTabNavigator />
-          </RideSessionProvider>
+          <TourFeatureGate feature="rideDay">
+            <RideSessionProvider>
+              <MainTabNavigator />
+            </RideSessionProvider>
+          </TourFeatureGate>
         )}
       </Stack.Screen>
       <Stack.Screen

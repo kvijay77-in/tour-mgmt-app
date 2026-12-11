@@ -36,17 +36,19 @@ interface SideNavItemProps {
   icon: ModuleIconName;
   active: boolean;
   indented?: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }
 
-function SideNavItem({ title, icon, active, indented, onPress }: SideNavItemProps) {
+function SideNavItem({ title, icon, active, indented, disabled, onPress }: SideNavItemProps) {
   return (
     <TouchableOpacity
-      style={[styles.item, indented && styles.itemIndented, active && styles.itemActive]}
+      style={[styles.item, indented && styles.itemIndented, active && styles.itemActive, disabled && styles.itemDisabled]}
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityState={{ selected: active }}
+      accessibilityState={{ selected: active, disabled }}
     >
       <MaterialIcons name={icon} size={18} color={active ? COLORS.primary : COLORS.textPrimary} />
       <Text style={[styles.itemText, active && styles.itemTextActive]} numberOfLines={1}>{title}</Text>
@@ -108,6 +110,7 @@ export default function SideNav({ sections }: SideNavProps) {
                       icon={entry.icon}
                       indented={entry.group !== undefined}
                       active={focusedRoute === entry.target.route}
+                      disabled={entry.disabled}
                       onPress={() => go(entry.target)}
                     />
                   </View>
@@ -200,6 +203,9 @@ const styles = StyleSheet.create({
   },
   itemIndented: {
     paddingLeft: 28,
+  },
+  itemDisabled: {
+    opacity: 0.45,
   },
   itemActive: {
     backgroundColor: COLORS.primary + '12',
