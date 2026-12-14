@@ -14,6 +14,8 @@ import type { Applicant, ApplicantStatusHistoryEntry } from '../../types/models'
 import type { ApplicantAction, ApplicantInputLine } from '../../utils/applicantActions';
 import { APPLICANT_STATUS_COLORS, applicantStatusLabel } from '../../utils/applicantStatus';
 import { logger } from '../../utils/logger';
+import { formatPaise } from '../../utils/money';
+import type { ApplicantPayable } from '../../utils/offlinePayment';
 
 const TAG = 'ApplicantDetailPanel';
 
@@ -53,6 +55,11 @@ interface Props {
   isDesktop: boolean;
   onAction: (action: ApplicantAction) => void;
   onClose: () => void;
+  /** Fee and add-ons an offline payment can be recorded for */
+  payables?: readonly ApplicantPayable[];
+  onRecordPayment?: (payable: ApplicantPayable) => void;
+  /** Dialogs opened from the panel, rendered inside it */
+  children?: React.ReactNode;
 }
 
 export default function ApplicantDetailPanel({
@@ -64,6 +71,9 @@ export default function ApplicantDetailPanel({
   isDesktop,
   onAction,
   onClose,
+  payables = [],
+  onRecordPayment,
+  children,
 }: Props) {
   const insets = useSafeAreaInsets();
   const { getAppUserDisplayName } = useNameDirectory();
@@ -125,6 +135,28 @@ export default function ApplicantDetailPanel({
           </View>
         ) : null}
 
+        {payables.length > 0 && onRecordPayment ? (
+          <View style={styles.field}>
+            <Text style={styles.sectionTitle}>Payments</Text>
+            {payables.map((payable) => (
+              <View key={`${payable.eventId}|${payable.activityId}`} style={styles.payableRow}>
+                <View style={styles.flex}>
+                  <Text style={styles.value}>{payable.name}</Text>
+                  <Text style={styles.meta}>{formatPaise(payable.amountPaise)}</Text>
+                </View>
+                <TouchableOpacity
+                  accessibilityLabel={`Record offline payment for ${payable.name}`}
+                  accessibilityRole="button"
+                  onPress={() => onRecordPayment(payable)}
+                  style={styles.actionButton}
+                >
+                  <Text style={styles.actionText}>Record offline payment</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         {field('Email', applicant.email)}
         {field('Personal code', applicant.personalCode ?? (applicant.missingPersonalCode ? 'Missing' : null))}
         {field('Rider ID', applicant.riderId)}
@@ -160,6 +192,7 @@ export default function ApplicantDetailPanel({
           <TouchableOpacity accessibilityLabel="Close applicant" activeOpacity={1} onPress={onClose} style={styles.flex} />
           {content}
         </View>
+        {children}
       </Modal>
     );
   }
@@ -167,6 +200,7 @@ export default function ApplicantDetailPanel({
   return (
     <Modal animationType="slide" onRequestClose={onClose} visible>
       {content}
+      {children}
     </Modal>
   );
 }
@@ -223,5 +257,6 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   sectionTitle: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '700', marginBottom: 6, marginTop: 8 },
+  payableRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 4 },
   historyRow: { borderTopColor: COLORS.borderLight, borderTopWidth: 1, paddingVertical: 6 },
 });

@@ -74,9 +74,34 @@ Each change asks you to confirm. Riders can pay only when payments are on both h
 2. Choose **View orders**. Search by name, participant ID, UTR or offline reference, or open **Filters** to narrow by status, purpose, event and activity, participant ID or the date created.
 3. **Export** saves the listed orders as a CSV file: a download in the browser, or the share sheet on a phone.
 4. Open an order to see each payment attempt, any refunds and reversals, and a timeline of who did what.
-5. To withdraw an unpaid payment request, open it and choose **Cancel request**. You can add a reason.
 
 > 📸 **Screenshot:** Payments dashboard, order list and order details
+
+### Record cash and bank-transfer payments
+
+Use this when somebody pays you directly. It works even while online payments are off.
+
+1. Find the payment:
+   - **Applicants:** open the applicant and look under **Payments** (while the tour is Open).
+   - **Tour riders:** in **Events**, open today's occurrence and tap the rider, or open the rider's progress.
+   - **Payment requests:** open the request.
+2. Choose **Record offline payment**, pick **Cash** or **Bank transfer**, and enter the receipt number or UTR and the date paid. The date cannot be after today's date in UTC, so shortly after midnight in India use the previous day.
+3. Check the amount, which cannot be changed, and choose **Record**. This completes the activity as an online payment would.
+
+Staff cannot complete a paid activity any other way. If it was already paid, the app says so and records nothing.
+
+> 📸 **Screenshot:** Record offline payment
+
+### Request payments and send reminders
+
+1. Open **Payment requests** and choose **New**. The tour must be Open, Active or Completed, with payments on.
+2. Choose up to 200 tour riders or applicants, enter a title, the amount each, the last day it can be paid and any notes, then **Create**. Check the total before confirming.
+3. The list groups requests by title and shows who has paid. **Send reminder** reminds those who have not. To withdraw an unpaid request, choose **Cancel**.
+4. To remind people about a priced activity, open **Remind about unpaid activities**. Those who can pay for it today and have not are reminded.
+
+If creating requests fails part way, press **Create** again on the same form without changing anything, so that nobody is asked twice.
+
+> 📸 **Screenshot:** Payment requests and the new request form
 
 ### Manage people, files and messages
 

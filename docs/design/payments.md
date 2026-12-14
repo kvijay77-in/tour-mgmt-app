@@ -14,7 +14,7 @@ This app holds only the **Payment Foundation** screens. It has no Payment Integr
 | Payments configuration, Payments group, settings and merchant, per-tour enable | Built (M2) |
 | Activity payment fields in the event editor | Built (M3) |
 | Dashboard, orders and order details | Built (M4) |
-| Offline payments, requests and reminders | Planned (M5) |
+| Offline payments, requests and reminders | Built (M5) |
 | Refunds and exceptions | Planned (M6) |
 | Reconciliation and bank upload | Planned (M7) |
 | Paid badges, scan exclusion, notification targets | Planned (M8) |
@@ -33,6 +33,8 @@ Sections about planned parts describe the agreed design, not working screens.
 | `src/utils/paymentSettingsForm.ts` | Settings and merchant validation |
 | `src/utils/paymentPresentation.ts` | Labels, timeline lines, order filters, dashboard grouping |
 | `src/utils/csvExport.ts` | CSV download (web) or share sheet (mobile) |
+| `src/utils/offlinePayment.ts` | What can be paid offline, the form and the request |
+| `src/utils/paymentRequests.ts` | Request form, grouping and reminders |
 | `src/utils/money.ts`, `src/utils/idempotency.ts` | Rupee and paise conversion; idempotency keys |
 | `src/screens/payments/`, `src/components/payments/` | Screens and components |
 
@@ -141,11 +143,19 @@ The routes are gated on `access.view`, not on the switch, so a screen in use doe
 - **`PaymentsDashboardScreen`** (module): for the selected tour, `GET …/payments/summary` gives the totals, the rows by activity (grouped under their event, with an event total) and by request title, and the open exception count. Event names come from the events list. **View orders** opens the list.
 - **`PaymentOrdersScreen`**: status (the stored status), purpose, event and activity, participant ID, created dates and search. Chips apply at once; typed values apply on **Search** or **Apply**. The event and activity choices are the activities that have orders, from the summary. 50 orders per page with **Load more**. **Export** sends the applied filters to `GET …/payments/export`: a download on web, the share sheet (`expo-sharing`) on mobile. `expo-sharing` is loaded only on export, so an installed app without its native module still runs and reports that the export failed.
 - **`PaymentOrderDetailScreen`**: amounts, flags, participant, attempts, refunds, reversals and `PaymentTimeline`. Staff are named from the app user directory; unknown actors, timeline types and codes are shown as they are.
-- **Actions:** **Cancel request** (`MANAGE_PAYMENTS`, `OPEN` requests only, optional reason), also while payments are off. **Record offline payment** (M5) and **Refund** (M6) are added here with their dialogs. The exception count links to the exception list from M6.
+- **Actions:** **Cancel request** (`MANAGE_PAYMENTS`, `OPEN` requests only, optional reason), also while payments are off. **Record offline payment** for a request (see below). **Refund** (M6) is added here with its dialog. The exception count links to the exception list from M6.
 
-### Offline payments, requests and reminders (M5)
+### Offline payments
 
-For a participant and activity, or a request, staff record cash or bank transfer with a reference and date; the amount is fixed. It works while payments are off.
+`OfflinePaymentDialog` takes the method, reference and payment date; the amount is shown and is never sent. The date may not be after today **in UTC**, as the backend judges it. It works while payments are off. It is opened from:
+
+| Where | Offered for | Shown when |
+| --- | --- | --- |
+| Applicant detail panel, **Payments** | Priced activities of the active occurrences whose eligible statuses include the applicant's (`applicantPayables`) | Tour is `OPEN`, as for other applicant records |
+| Occurrence dashboard rider pop-up, and Rider progress | A tour rider's priced activity still `PENDING` on an `ACTIVE` occurrence (`canRecordRiderPayment`) | Online |
+| Order details | An `OPEN` or `IN_PROGRESS` request that has not expired | Online |
+
+All need `MANAGE_PAYMENTS`. Staff see a payment already made only as the backend's refusal until M8 adds the payment status to applicant rows.
 
 ```mermaid
 sequenceDiagram
@@ -160,7 +170,11 @@ sequenceDiagram
   UI->>S: success; refresh applicants / progress / log
 ```
 
-Requests go to up to 200 tour riders or applicants with a title, amount, expiry and notes. A reminder is sent once per confirmation and is never retried, as each call sends a new message.
+### Requests and reminders
+
+- **`PaymentRequestsScreen`** (module, route gated on `access.manage`): every request of the selected tour, all pages, grouped by title with each participant's status. A row opens the order; an `OPEN` request can be cancelled.
+- **`PaymentRequestCreateScreen`** (pushed screen; the form clears when the tour changes): up to 200 tour riders or applicants, title, amount, expiry date and notes. A request is payable until the end of that date on the device. The confirmation shows the total. **New** is offered on `OPEN`, `ACTIVE` and `COMPLETED` tours while payments are on.
+- **Reminders:** per request title (its open, unexpired orders), and per priced activity (`{ eventId, activityId }`; the backend picks who can pay today). A reminder is sent once per confirmation and is never retried, as each call sends a new message.
 
 ### Refunds and exceptions (M6)
 

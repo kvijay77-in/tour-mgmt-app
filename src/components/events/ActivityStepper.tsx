@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS, EVENT_ACTIVITY_STEP_COLORS } from '../../constants/colors';
 import { ActivityStep, ActivityStepStatus } from '../../utils/eventActivity';
@@ -25,7 +25,12 @@ export const ACTIVITY_STEP_ICONS: Record<ActivityStepStatus, IconName> = {
 };
 
 export interface ActivityStepperProps {
-  steps: Array<ActivityStep & { isSelf?: boolean; meta?: string }>;
+  steps: Array<ActivityStep & {
+    isSelf?: boolean;
+    meta?: string;
+    /** A button under the step, e.g. recording its payment */
+    action?: { label: string; onPress: () => void };
+  }>;
 }
 
 /** Vertical stepper, one node per activity in sequence order. */
@@ -37,7 +42,8 @@ export default function ActivityStepper({ steps }: ActivityStepperProps) {
         const label = ACTIVITY_STEP_LABELS[step.status];
         return (
           <View
-            accessible
+            // A grouped step would hide its button from screen readers.
+            accessible={!step.action}
             accessibilityLabel={`${step.name}, ${label}${step.isSelf ? ', self' : ''}${step.mandatory ? ', mandatory' : ''}`}
             key={step.activityId}
             style={styles.step}
@@ -54,6 +60,11 @@ export default function ActivityStepper({ steps }: ActivityStepperProps) {
               </Text>
               <Text style={[styles.status, { color }]}>{label}</Text>
               {step.meta ? <Text style={styles.meta}>{step.meta}</Text> : null}
+              {step.action ? (
+                <TouchableOpacity accessibilityRole="button" onPress={step.action.onPress} style={styles.action}>
+                  <Text style={styles.actionText}>{step.action.label}</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </View>
         );
@@ -72,4 +83,15 @@ const styles = StyleSheet.create({
   selfLabel: { color: COLORS.primary, fontSize: 12, fontWeight: '700' },
   status: { fontSize: 12, marginTop: 2 },
   meta: { color: COLORS.textSecondary, fontSize: 12, marginTop: 2 },
+  action: {
+    alignSelf: 'flex-start',
+    borderColor: COLORS.primary,
+    borderRadius: 6,
+    borderWidth: 1,
+    justifyContent: 'center',
+    marginTop: 6,
+    minHeight: 36,
+    paddingHorizontal: 10,
+  },
+  actionText: { color: COLORS.primary, fontSize: 13, fontWeight: '600' },
 });

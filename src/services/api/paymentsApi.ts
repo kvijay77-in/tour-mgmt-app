@@ -227,7 +227,8 @@ export function createPaymentRequests(
   body: CreatePaymentRequestsRequest,
   idempotencyKey: string,
 ): Promise<PaymentApiOutcome<{ orders: PaymentOrder[] }>> {
-  return post(`${tourPaymentsPath(tourId)}/requests`, body, idempotent(idempotencyKey));
+  // A large batch is written one order at a time, so it gets longer to answer.
+  return post(`${tourPaymentsPath(tourId)}/requests`, body, { ...idempotent(idempotencyKey), timeoutMs: 30_000 });
 }
 
 export function cancelPaymentRequest(

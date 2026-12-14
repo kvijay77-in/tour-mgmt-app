@@ -21,6 +21,9 @@ import { COLORS } from '../../constants/colors';
 import { EVENT_DASHBOARD_MESSAGES } from '../../constants/eventMessages';
 import { DESKTOP_MIN_WIDTH } from '../../constants/layout';
 import { useOccurrenceDashboard } from '../../context/OccurrenceDashboardContext';
+import { useOffline } from '../../context/OfflineContext';
+import { usePaymentsConfig } from '../../context/PaymentsConfigContext';
+import { useTour } from '../../context/TourContext';
 import { EventDashboardRider } from '../../types/api';
 import { AppStackParamList } from '../../types/navigation';
 import { isApplicantEvent } from '../../utils/eventEffects';
@@ -34,6 +37,7 @@ import {
   sortRidersDefault,
   sortRidersForActivity,
 } from '../../utils/eventProgress';
+import { activityPrice } from '../../utils/offlinePayment';
 import { isExitedTourRider } from '../../utils/riderStatus';
 import { SortIcon } from '../../components/common/SortIcon';
 import ActivityFilterDropdown from '../../components/events/ActivityFilterDropdown';
@@ -41,6 +45,7 @@ import ActivityProgressStrip from '../../components/events/ActivityProgressStrip
 import ActivityZoomNode from '../../components/events/ActivityZoomNode';
 import EventRiderCardModal from '../../components/events/EventRiderCardModal';
 import StatusBanner from '../../components/events/StatusBanner';
+import OfflinePaymentDialog from '../../components/payments/OfflinePaymentDialog';
 
 interface RiderRowProps {
   riderId: string;
@@ -106,6 +111,11 @@ export default function EventProgressTab() {
     toggleSort,
   } = useOccurrenceDashboard();
   const [selectedRiderId, setSelectedRiderId] = useState<string | null>(null);
+  const [payingActivityId, setPayingActivityId] = useState<string | null>(null);
+  const { tour } = useTour();
+  const { isOffline } = useOffline();
+  const { access: payments } = usePaymentsConfig();
+  const canRecordPayment = payments.manage && !isOffline;
 
   const activityIds = useMemo(() => activities.map((activity) => activity.activityId), [activities]);
   const zoomActivity = activities.find((activity) => activity.activityId === activityFilter) ?? null;
@@ -198,6 +208,9 @@ export default function EventProgressTab() {
   const hasRecords = Boolean(summary && summary.completedCount + summary.optedOutCount + summary.flaggedCount > 0);
   const selectedRider = selectedRiderId ? ridersById.get(selectedRiderId) ?? null : null;
 
+  const payingActivity = event?.activities.find((activity) => activity.activityId === payingActivityId);
+  const payingPrice = activityPrice(payingActivity);
+
   const header = (
     <View>
       <View style={styles.controls}>
@@ -266,7 +279,29 @@ export default function EventProgressTab() {
         rider={selectedRider}
         statuses={selectedRiderId ? riderStatuses.get(selectedRiderId) : undefined}
         visible={Boolean(selectedRider)}
-      />
+        onRecordPayment={canRecordPayment ? setPayingActivityId : undefined}
+      >
+        {tour && selectedRider && payingActivity && payingPrice !== null ? (
+          <OfflinePaymentDialog
+            tourId={tour.tourId}
+            target={{
+              title: payingActivity.name,
+              participantId: selectedRider.riderId,
+              participantName: selectedRider.name,
+              amountPaise: payingPrice,
+              subject: {
+                eventId,
+                occurrenceId,
+                activityId: payingActivity.activityId,
+                participantType: 'TOUR_RIDER',
+                participantId: selectedRider.riderId,
+              },
+            }}
+            onChanged={() => void reload()}
+            onClose={() => setPayingActivityId(null)}
+          />
+        ) : null}
+      </EventRiderCardModal>
     </View>
   );
 }

@@ -39,6 +39,9 @@ flowchart LR
   PAY --> PD[Payments dashboard]
   PD --> PO[Payment orders]
   PO --> POD[Order details]
+  PAY --> PR[Payment requests]
+  PR --> PRN[New request]
+  PR --> POD
   PAY --> PS[Payment settings]
 ```
 

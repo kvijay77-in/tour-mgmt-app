@@ -22,6 +22,8 @@ import { DashboardActivityStatus, EventDashboardRider } from '../../types/api';
 import { EventActivityRecord, EventDefinition, EventOccurrence, EventRecordMethod } from '../../types/models';
 import { buildActivitySteps } from '../../utils/eventActivity';
 import { formatLocalTime, findRecord, isDoneStatus, ProgressStatus } from '../../utils/eventProgress';
+import { formatPaise } from '../../utils/money';
+import { activityPrice, canRecordRiderPayment } from '../../utils/offlinePayment';
 import { isExitedTourRider } from '../../utils/riderStatus';
 import ActivityStepper from './ActivityStepper';
 
@@ -34,6 +36,10 @@ export interface EventRiderCardModalProps {
   statuses: Readonly<Record<string, ProgressStatus>> | undefined;
   records: readonly EventActivityRecord[];
   onClose: () => void;
+  /** Given when the user may record offline payments */
+  onRecordPayment?: (activityId: string) => void;
+  /** Dialogs opened from the card, rendered inside it */
+  children?: React.ReactNode;
 }
 
 const METHOD_LABELS: Record<EventRecordMethod, string> = {
@@ -63,6 +69,8 @@ export default function EventRiderCardModal({
   statuses,
   records,
   onClose,
+  onRecordPayment,
+  children,
 }: EventRiderCardModalProps) {
   const { width, height } = useWindowDimensions();
   const { getAppUserDisplayName } = useNameDirectory();
@@ -89,9 +97,17 @@ export default function EventRiderCardModal({
             record.variantSelected ?? '',
           ].filter(Boolean).join(' · ')
           : undefined;
-        return { ...step, isSelf: record?.method === 'SELF_SERVICE', meta };
+        const price = activityPrice(event.activities.find((activity) => activity.activityId === step.activityId));
+        const action = onRecordPayment && price !== null
+          && canRecordRiderPayment(event, occurrence, step.activityId, step.status)
+          ? {
+            label: `Record offline payment (${formatPaise(price)})`,
+            onPress: () => onRecordPayment(step.activityId),
+          }
+          : undefined;
+        return { ...step, isSelf: record?.method === 'SELF_SERVICE', meta, action };
       });
-  }, [rider, event, occurrence, activityIds, statuses, records, getAppUserDisplayName]);
+  }, [rider, event, occurrence, activityIds, statuses, records, getAppUserDisplayName, onRecordPayment]);
 
   if (!rider) return null;
 
@@ -158,6 +174,7 @@ export default function EventRiderCardModal({
               <ActivityStepper steps={steps} />
             </View>
           </ScrollView>
+          {children}
         </TouchableOpacity>
       </TouchableOpacity>
     </Modal>

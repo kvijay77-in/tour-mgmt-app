@@ -74,6 +74,7 @@ export type AppStackParamList = {
   PaymentOrders: undefined;
   PaymentOrderDetail: { tourId: string; orderId: string };
   PaymentRequests: undefined;
+  PaymentRequestCreate: undefined;
   PaymentExceptions: undefined;
   PaymentReconciliation: undefined;
   PaymentSettings: undefined;

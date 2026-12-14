@@ -53,6 +53,7 @@ Event registration defaults off. When enabled, rider registration is required fo
 
 - **Web** (width from `DESKTOP_MIN_WIDTH`): table with status chips, search, row selection and a bulk bar; a row opens `ApplicantDetailPanel` as a side drawer.
 - **Mobile:** list with the same selection; the detail panel is a full-screen sheet.
+- With `MANAGE_PAYMENTS`, the detail panel, the dashboard rider pop-up and Rider progress offer **Record offline payment** for priced activities ([payments design](payments.md#offline-payments)).
 - `ApplicantActionDialog` confirms, then `runApplicantAction` posts one record per applicant in pre-registration order and reports each result. Allocation shows the next Rider ID (from the tour's format and `riderSeq`), accepts a manual ID for a single applicant and warns about missing personal codes.
 
 See [requirements](../requirements/events-hotels-baggage.md) and the [backend API reference](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/api-reference.md).

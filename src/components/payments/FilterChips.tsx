@@ -1,4 +1,4 @@
-/** A labelled single choice shown as chips; the empty value means "All". */
+/** A labelled single choice shown as chips; the empty value means "All" when offered. */
 
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -9,14 +9,17 @@ interface Props<T extends string> {
   value: T | '';
   options: { value: T; label: string }[];
   onChange: (value: T | '') => void;
+  /** Offer "All" (the empty value) before the options */
+  includeAll?: boolean;
 }
 
-export default function FilterChips<T extends string>({ label, value, options, onChange }: Props<T>) {
+export default function FilterChips<T extends string>({ label, value, options, onChange, includeAll = true }: Props<T>) {
+  const choices: { value: T | ''; label: string }[] = includeAll ? [{ value: '', label: 'All' }, ...options] : options;
   return (
     <View style={styles.group}>
       <Text style={styles.label}>{label}</Text>
       <View accessibilityLabel={label} accessibilityRole="radiogroup" style={styles.chips}>
-        {[{ value: '' as const, label: 'All' }, ...options].map((option) => {
+        {choices.map((option) => {
           const selected = option.value === value;
           return (
             <TouchableOpacity

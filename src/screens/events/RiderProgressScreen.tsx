@@ -27,6 +27,7 @@ import { EVENT_DASHBOARD_MESSAGES, EventMessageKind } from '../../constants/even
 import { useEventSession } from '../../context/EventSessionContext';
 import { useNameDirectory } from '../../context/NameDirectoryContext';
 import { useOffline } from '../../context/OfflineContext';
+import { usePaymentsConfig } from '../../context/PaymentsConfigContext';
 import { useTour } from '../../context/TourContext';
 import {
   describeUnexpectedEventError,
@@ -42,11 +43,14 @@ import { ActivityOutcome, EventDefinition, EventOccurrence, OccurrenceStatus } f
 import { AppStackParamList } from '../../types/navigation';
 import { ActivityStep, buildActivitySteps } from '../../utils/eventActivity';
 import { logger } from '../../utils/logger';
+import { formatPaise } from '../../utils/money';
+import { activityPrice, canRecordRiderPayment, OfflinePaymentTarget } from '../../utils/offlinePayment';
 import ActivityStepper from '../../components/events/ActivityStepper';
 import ScreenHeader from '../../components/common/ScreenHeader';
 import OccurrenceStatusBadge from '../../components/events/OccurrenceStatusBadge';
 import OfflineBanner from '../../components/common/OfflineBanner';
 import StatusBanner from '../../components/events/StatusBanner';
+import OfflinePaymentDialog from '../../components/payments/OfflinePaymentDialog';
 
 const TAG = 'RiderProgressScreen';
 
@@ -67,6 +71,7 @@ interface ProgressSection {
   date: string;
   seq: number;
   status: OccurrenceStatus | null;
+  event: EventDefinition | null;
   steps: Array<ActivityStep & { isSelf?: boolean }> | null;
 }
 
@@ -130,6 +135,7 @@ function buildSections(inputs: ProgressInputs): ProgressSection[] {
         date: occurrence?.date ?? parsed.date,
         seq: occurrence?.seq ?? parsed.seq,
         status: occurrence?.status ?? null,
+        event,
         steps: event
           ? buildActivitySteps(
             event,
@@ -166,6 +172,9 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const requestId = useRef(0);
+  const [payment, setPayment] = useState<OfflinePaymentTarget | null>(null);
+  const { access: payments } = usePaymentsConfig();
+  const canRecordPayment = payments.manage && !isOffline;
 
   const loadOffline = useCallback(async (): Promise<ProgressInputs> => {
     const [events, occurrences, localRecords, stored] = await Promise.all([
@@ -293,6 +302,34 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
 
   const riderName = getRiderDisplayName(riderId).name;
 
+  /** The section's steps, with a button on those whose payment can be recorded. */
+  const stepsOf = ({ event, eventId: sectionEventId, occurrenceId: sectionOccurrenceId, status, steps }: ProgressSection) => (
+    (steps ?? []).map((step) => {
+      if (!canRecordPayment || !event || !status
+        || !canRecordRiderPayment(event, { status }, step.activityId, step.status)) return step;
+      const amountPaise = activityPrice(event.activities.find((activity) => activity.activityId === step.activityId))!;
+      return {
+        ...step,
+        action: {
+          label: `Record offline payment (${formatPaise(amountPaise)})`,
+          onPress: () => setPayment({
+            title: step.name,
+            participantId: riderId,
+            participantName: riderName,
+            amountPaise,
+            subject: {
+              eventId: sectionEventId,
+              occurrenceId: sectionOccurrenceId,
+              activityId: step.activityId,
+              participantType: 'TOUR_RIDER',
+              participantId: riderId,
+            },
+          }),
+        },
+      };
+    })
+  );
+
   return (
     <View style={styles.container}>
       <ScreenHeader
@@ -336,7 +373,7 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
             </View>
             {section.steps ? (
               section.steps.length > 0 ? (
-                <ActivityStepper steps={section.steps} />
+                <ActivityStepper steps={stepsOf(section)} />
               ) : (
                 <Text style={styles.cardMeta}>No activities are enabled for this occurrence.</Text>
               )
@@ -346,6 +383,15 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
           </View>
         ))}
       </ScrollView>
+
+      {tourId && payment ? (
+        <OfflinePaymentDialog
+          tourId={tourId}
+          target={payment}
+          onChanged={() => void load(false)}
+          onClose={() => setPayment(null)}
+        />
+      ) : null}
     </View>
   );
 }

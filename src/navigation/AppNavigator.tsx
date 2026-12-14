@@ -69,6 +69,8 @@ import PaymentSettingsScreen from '../screens/payments/PaymentSettingsScreen';
 import PaymentsDashboardScreen from '../screens/payments/PaymentsDashboardScreen';
 import PaymentOrdersScreen from '../screens/payments/PaymentOrdersScreen';
 import PaymentOrderDetailScreen from '../screens/payments/PaymentOrderDetailScreen';
+import PaymentRequestsScreen from '../screens/payments/PaymentRequestsScreen';
+import PaymentRequestCreateScreen from '../screens/payments/PaymentRequestCreateScreen';
 import { usePaymentsConfig } from '../context/PaymentsConfigContext';
 import { EventSessionProvider } from '../context/EventSessionContext';
 import { SyncStatusProvider } from '../context/SyncStatusContext';
@@ -321,6 +323,20 @@ function PaymentOrderDetailRoute({ navigation, route }: NativeStackScreenProps<A
   );
 }
 
+function PaymentRequestsRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'PaymentRequests'>) {
+  return (
+    <PaymentRequestsScreen
+      onClose={() => navigation.dispatch(goHomeAction())}
+      onCreate={() => navigation.navigate('PaymentRequestCreate')}
+      onOpenOrder={(tourId, orderId) => navigation.navigate('PaymentOrderDetail', { tourId, orderId })}
+    />
+  );
+}
+
+function PaymentRequestCreateRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'PaymentRequestCreate'>) {
+  return <PaymentRequestCreateScreen onBack={() => navigation.goBack()} />;
+}
+
 function AppStack() {
   const { user } = useAuth();
   const { access: payments } = usePaymentsConfig();
@@ -448,6 +464,8 @@ function AppStack() {
       {payments.view && <Stack.Screen name="PaymentsDashboard" component={PaymentsDashboardRoute} />}
       {payments.view && <Stack.Screen name="PaymentOrders" component={PaymentOrdersRoute} />}
       {payments.view && <Stack.Screen name="PaymentOrderDetail" component={PaymentOrderDetailRoute} />}
+      {payments.manage && <Stack.Screen name="PaymentRequests" component={PaymentRequestsRoute} />}
+      {payments.manage && <Stack.Screen name="PaymentRequestCreate" component={PaymentRequestCreateRoute} />}
       {payments.settings && <Stack.Screen name="PaymentSettings" component={PaymentSettingsRoute} />}
     </Stack.Navigator>
   );

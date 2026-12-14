@@ -25,6 +25,7 @@ import { EventMessageKind } from '../../constants/eventMessages';
 import { DESKTOP_MIN_WIDTH } from '../../constants/layout';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
+import { usePaymentsConfig } from '../../context/PaymentsConfigContext';
 import { useTour } from '../../context/TourContext';
 import { listAllApplicants } from '../../services/api/applicantsApi';
 import { describeUnexpectedEventError, listEvents, listOccurrences } from '../../services/api/eventsApi';
@@ -54,6 +55,7 @@ import { isApplicantEvent } from '../../utils/eventEffects';
 import { getUtcToday } from '../../utils/eventWindows';
 import { nextIdPreview, resolveIdFormats } from '../../utils/idFormat';
 import { logger } from '../../utils/logger';
+import { ApplicantPayable, applicantPayables } from '../../utils/offlinePayment';
 import { hasPermission } from '../../utils/permissions';
 import { allowsApplicantWrites } from '../../utils/tourSelection';
 import ApplicantActionDialog from '../../components/events/ApplicantActionDialog';
@@ -63,6 +65,7 @@ import ApplicantDetailPanel, {
 } from '../../components/events/ApplicantDetailPanel';
 import ScreenHeader from '../../components/common/ScreenHeader';
 import StatusBanner from '../../components/events/StatusBanner';
+import OfflinePaymentDialog from '../../components/payments/OfflinePaymentDialog';
 
 const TAG = 'ApplicantsScreen';
 
@@ -114,6 +117,10 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
   const [detailId, setDetailId] = useState<string | null>(null);
   const [request, setRequest] = useState<{ action: ApplicantAction; targets: Applicant[] } | null>(null);
   const requestId = useRef(0);
+  const [payment, setPayment] = useState<ApplicantPayable | null>(null);
+  const { access: payments } = usePaymentsConfig();
+  // Applicant payments are recorded only while the tour is open, like other records.
+  const canRecordPayment = payments.manage && canWrite && !isOffline;
 
   const load = useCallback(async () => {
     if (!tourId || isOffline) {
@@ -165,6 +172,7 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
     setSelected(new Set());
     setDetailId(null);
     setRequest(null);
+    setPayment(null);
   }, [tourId]);
 
   useFocusEffect(
@@ -420,7 +428,30 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
           isDesktop={isDesktop}
           onAction={(action) => setRequest({ action, targets: [detail] })}
           onClose={() => setDetailId(null)}
-        />
+          payables={canRecordPayment ? applicantPayables(contexts, detail) : []}
+          onRecordPayment={setPayment}
+        >
+          {payment ? (
+            <OfflinePaymentDialog
+              tourId={tourId}
+              target={{
+                title: payment.name,
+                participantId: detail.preRegistrationId,
+                participantName: detail.name,
+                amountPaise: payment.amountPaise,
+                subject: {
+                  eventId: payment.eventId,
+                  occurrenceId: payment.occurrenceId,
+                  activityId: payment.activityId,
+                  participantType: 'APPLICANT',
+                  participantId: detail.preRegistrationId,
+                },
+              }}
+              onChanged={() => void load()}
+              onClose={() => setPayment(null)}
+            />
+          ) : null}
+        </ApplicantDetailPanel>
       ) : null}
 
       {tourId && request ? (

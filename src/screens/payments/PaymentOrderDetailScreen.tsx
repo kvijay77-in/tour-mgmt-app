@@ -1,7 +1,7 @@
 /**
  * One payment order (VIEW_PAYMENTS): participant, purpose, amounts, flags,
- * attempts, refunds, reversals and the timeline. An unpaid request can be
- * cancelled with MANAGE_PAYMENTS. Online-only.
+ * attempts, refunds, reversals and the timeline. With MANAGE_PAYMENTS an unpaid
+ * request can be cancelled or recorded as paid offline. Online-only.
  * See docs/design/payments.md § Dashboard and orders.
  */
 
@@ -12,14 +12,14 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import ConfirmDialog from '../../components/artifacts/ConfirmDialog';
 import ScreenHeader, { HeaderIconButton } from '../../components/common/ScreenHeader';
 import StatusBanner from '../../components/events/StatusBanner';
+import CancelRequestDialog, { CancelResult } from '../../components/payments/CancelRequestDialog';
+import OfflinePaymentDialog from '../../components/payments/OfflinePaymentDialog';
 import PaymentStatusBadge from '../../components/payments/PaymentStatusBadge';
 import PaymentTimeline from '../../components/payments/PaymentTimeline';
 import { COLORS } from '../../constants/colors';
@@ -27,10 +27,11 @@ import { useNameDirectory } from '../../context/NameDirectoryContext';
 import { useOffline } from '../../context/OfflineContext';
 import { usePaymentsConfig, useRefreshPaymentsConfigOnFocus } from '../../context/PaymentsConfigContext';
 import { describeUnexpectedEventError, listEvents } from '../../services/api/eventsApi';
-import { cancelPaymentRequest, getPaymentOrder } from '../../services/api/paymentsApi';
+import { getPaymentOrder } from '../../services/api/paymentsApi';
 import type { PaymentOrderDetail } from '../../types/payments';
 import { logger } from '../../utils/logger';
 import { formatPaise } from '../../utils/money';
+import { canRecordRequestPayment } from '../../utils/offlinePayment';
 import {
   actorLabel,
   ATTEMPT_STATUS_LABELS,
@@ -73,10 +74,9 @@ export default function PaymentOrderDetailScreen({ tourId, orderId, onBack }: Pr
   const [loadError, setLoadError] = useState<string | null>(null);
   const [eventName, setEventName] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; message: string } | null>(null);
+  const [notice, setNotice] = useState<CancelResult | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
-  const [reason, setReason] = useState('');
+  const [isRecording, setIsRecording] = useState(false);
   const requestId = useRef(0);
 
   useRefreshPaymentsConfigOnFocus();
@@ -122,30 +122,6 @@ export default function PaymentOrderDetailScreen({ tourId, orderId, onBack }: Pr
     }, [load]),
   );
 
-  const closeCancel = () => {
-    setIsCancelling(false);
-    setReason('');
-  };
-
-  const cancelRequest = async () => {
-    setIsSaving(true);
-    setNotice(null);
-    try {
-      const outcome = await cancelPaymentRequest(tourId, orderId, reason.trim() || undefined);
-      setNotice(outcome.kind === 'error'
-        ? { kind: 'error', message: outcome.error.message }
-        : { kind: 'info', message: 'The request was cancelled.' });
-    } catch (err) {
-      logger.error(TAG, 'Cancelling the payment request failed', err);
-      setNotice({ kind: 'error', message: describeUnexpectedEventError(err) });
-    } finally {
-      setIsSaving(false);
-      closeCancel();
-      // The order may have changed either way.
-      await load();
-    }
-  };
-
   const staffName = (sub: string) => {
     const name = getAppUserDisplayName(sub);
     return name === 'N/A' ? null : name;
@@ -158,7 +134,7 @@ export default function PaymentOrderDetailScreen({ tourId, orderId, onBack }: Pr
         title="Payment order"
         subtitle={tourId}
         onBack={onBack}
-        right={<HeaderIconButton accessibilityLabel="Refresh" disabled={isLoading || isSaving || isOffline} icon="refresh" onPress={() => { setNotice(null); void load(); }} />}
+        right={<HeaderIconButton accessibilityLabel="Refresh" disabled={isLoading || isOffline} icon="refresh" onPress={() => { setNotice(null); void load(); }} />}
       />
       <ScrollView
         contentContainerStyle={styles.content}
@@ -193,16 +169,28 @@ export default function PaymentOrderDetailScreen({ tourId, orderId, onBack }: Pr
                 <Fact label="Notes" value={order.notes} />
                 <Fact label="Order ID" value={order.orderId} />
               </View>
-              {canCancelRequest(order, access) ? (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  disabled={isSaving || isOffline}
-                  onPress={() => setIsCancelling(true)}
-                  style={[styles.dangerButton, (isSaving || isOffline) && styles.disabled]}
-                >
-                  <Text style={styles.dangerText}>Cancel request</Text>
-                </TouchableOpacity>
-              ) : null}
+              <View style={styles.actions}>
+                {canRecordRequestPayment(order, access) ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    disabled={isOffline}
+                    onPress={() => setIsRecording(true)}
+                    style={[styles.button, isOffline && styles.disabled]}
+                  >
+                    <Text style={styles.buttonText}>Record offline payment</Text>
+                  </TouchableOpacity>
+                ) : null}
+                {canCancelRequest(order, access) ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    disabled={isOffline}
+                    onPress={() => setIsCancelling(true)}
+                    style={[styles.dangerButton, isOffline && styles.disabled]}
+                  >
+                    <Text style={styles.dangerText}>Cancel request</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
             </View>
 
             <Text style={styles.sectionTitle}>Payment attempts</Text>
@@ -257,29 +245,31 @@ export default function PaymentOrderDetailScreen({ tourId, orderId, onBack }: Pr
         ) : null}
       </ScrollView>
 
-      <ConfirmDialog
-        visible={isCancelling && order !== null}
-        title="Cancel this request?"
-        message={order
-          ? `${order.title}, ${formatPaise(order.amountPaise)}, for ${participant} (${order.participantId}). It can no longer be paid.`
-          : ''}
-        confirmLabel="Cancel request"
-        cancelLabel="Keep"
-        isSubmitting={isSaving}
-        onConfirm={() => void cancelRequest()}
-        onCancel={closeCancel}
-      >
-        <TextInput
-          accessibilityLabel="Reason (optional)"
-          maxLength={500}
-          multiline
-          onChangeText={setReason}
-          placeholder="Reason (optional)"
-          placeholderTextColor={COLORS.textDisabled}
-          style={styles.input}
-          value={reason}
+      {order && isCancelling ? (
+        <CancelRequestDialog
+          order={order}
+          onClose={() => setIsCancelling(false)}
+          onFinished={(result) => {
+            setIsCancelling(false);
+            setNotice(result);
+            void load();
+          }}
         />
-      </ConfirmDialog>
+      ) : null}
+      {order && isRecording ? (
+        <OfflinePaymentDialog
+          tourId={tourId}
+          target={{
+            title: order.title,
+            participantId: order.participantId,
+            participantName: order.participantName,
+            amountPaise: order.amountPaise,
+            subject: { orderId: order.orderId },
+          }}
+          onChanged={() => void load()}
+          onClose={() => setIsRecording(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -303,9 +293,18 @@ const styles = StyleSheet.create({
   fact: { flexBasis: 200, flexGrow: 1 },
   value: { color: COLORS.textPrimary, fontSize: 14 },
   muted: { color: COLORS.textSecondary, fontSize: 12 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  button: {
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    borderRadius: 6,
+    justifyContent: 'center',
+    minHeight: 42,
+    paddingHorizontal: 16,
+  },
+  buttonText: { color: COLORS.white, fontWeight: '700' },
   dangerButton: {
     alignItems: 'center',
-    alignSelf: 'flex-start',
     borderColor: COLORS.danger,
     borderRadius: 6,
     borderWidth: 1,
@@ -315,15 +314,4 @@ const styles = StyleSheet.create({
   },
   dangerText: { color: COLORS.danger, fontWeight: '700' },
   disabled: { opacity: 0.45 },
-  input: {
-    borderColor: COLORS.border,
-    borderRadius: 6,
-    borderWidth: 1,
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    marginTop: 12,
-    minHeight: 64,
-    padding: 10,
-    textAlignVertical: 'top',
-  },
 });
