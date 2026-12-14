@@ -46,6 +46,19 @@ flowchart LR
   PR --> PRN[New request]
   PR --> POD
   PAY --> PS[Payment settings]
+  PAY --> RC[Reconciliation]
+  RC --> BU[Bank uploads]
+  BU --> BUP[Bank statement upload]
+  BUP --> BL[Bank lines]
+  RC --> BL
+  BL --> POD
+  RC --> ST[Settlements]
+  ST --> STD[Settlement]
+  STD --> POD
+  PE2 --> BL
+  PE2 --> STD
+  RC --> RR[Reconciliation report]
+  RC --> BF[Bank formats]
 ```
 
 Payment screens are online-only; they never use the offline queue ([payments design](payments.md)).
@@ -56,7 +69,7 @@ Every other screen uses `src/components/common/ScreenHeader.tsx` (blue bar, titl
 |---|---|---|
 | Module opened from Home or the sidebar | Pushed stack screen | Home icon (`goHomeAction()`) |
 | Drill-down, settings or inbox screen | Pushed stack screen | Back arrow (`goBack()`) |
-| Short task: Change password, Change tour, Upload hotel allocations | `fullScreenModal`, slides up | ✕ on the left |
+| Short task: Change password, Change tour, Upload hotel allocations, Bank statement upload | `fullScreenModal`, slides up | ✕ on the left |
 
 The Ride info card in Ride Day is an overlay, not a screen. New screens should follow this rule rather than drawing their own header.
 

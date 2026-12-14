@@ -20,7 +20,7 @@ describe('getPaymentsAccess', () => {
 
   it('keeps settings, the tour switch and staff actions while payments are off', () => {
     expect(granted(getPaymentsAccess(UserRole.ADMINISTRATOR, OFF)))
-      .toEqual(['manage', 'refund', 'settings', 'tourSwitch', 'view']);
+      .toEqual(['manage', 'reconcile', 'refund', 'settings', 'tourSwitch', 'view']);
     expect(granted(getPaymentsAccess(UserRole.SUPER_USER, OFF))).toEqual(['view']);
   });
 

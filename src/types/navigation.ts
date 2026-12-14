@@ -78,6 +78,15 @@ export type AppStackParamList = {
   /** tourId: opened for one tour, as a drill-down */
   PaymentExceptions: { tourId?: string } | undefined;
   PaymentReconciliation: undefined;
+  Settlements: undefined;
+  SettlementDetail: { settlementId: string };
+  BankUploads: undefined;
+  /** Without an uploadId: a new upload */
+  BankUpload: { uploadId?: string } | undefined;
+  /** lineId shows that line of the upload alone */
+  BankLines: { uploadId?: string; lineId?: string } | undefined;
+  BankFormats: undefined;
+  ReconciliationReport: undefined;
   PaymentSettings: undefined;
 };
 

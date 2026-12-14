@@ -101,6 +101,25 @@ export function retryableRefund(
   return { tourId: item.tourId, orderId: item.orderId, refundId };
 }
 
+export interface ExceptionLinks {
+  bankLine: { uploadId: string; lineId: string } | null;
+  settlementId: string | null;
+}
+
+/** The reconciliation records a case refers to, for those who may open them. */
+export function exceptionLinks(
+  item: Pick<PaymentException, 'lineId' | 'details'>,
+  access: Pick<PaymentsAccess, 'reconcile'>,
+): ExceptionLinks {
+  const { uploadId, settlementId } = item.details ?? {};
+  return {
+    bankLine: access.reconcile && item.lineId && typeof uploadId === 'string'
+      ? { uploadId, lineId: item.lineId }
+      : null,
+    settlementId: access.reconcile && typeof settlementId === 'string' && settlementId ? settlementId : null,
+  };
+}
+
 export function validateResolutionNote(note: string): string | null {
   const text = note.trim();
   if (!text) return 'Required';

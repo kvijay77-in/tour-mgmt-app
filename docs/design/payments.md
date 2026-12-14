@@ -16,7 +16,7 @@ This app holds only the **Payment Foundation** screens. It has no Payment Integr
 | Dashboard, orders and order details | Built (M4) |
 | Offline payments, requests and reminders | Built (M5) |
 | Refunds and exceptions | Built (M6) |
-| Reconciliation and bank upload | Planned (M7) |
+| Reconciliation and bank upload | Built (M7) |
 | Paid badges, scan exclusion, notification targets | Planned (M8) |
 | Email fields on notification rules | Planned (M9) |
 
@@ -36,6 +36,8 @@ Sections about planned parts describe the agreed design, not working screens.
 | `src/utils/offlinePayment.ts` | What can be paid offline, the form and the request |
 | `src/utils/paymentRequests.ts` | Request form, grouping and reminders |
 | `src/utils/refunds.ts`, `src/utils/paymentExceptions.ts` | Refund rules and form; exception labels and actions |
+| `src/utils/bankFormat.ts`, `src/utils/bankMatching.ts`, `src/utils/reconciliation.ts` | Bank format form and reference test; match candidates and totals; labels, period and upload rules |
+| `src/services/artifacts/fileHash.ts` | SHA-256 of the picked statement |
 | `src/utils/money.ts`, `src/utils/idempotency.ts` | Rupee and paise conversion; idempotency keys |
 | `src/screens/payments/`, `src/components/payments/` | Screens and components |
 
@@ -79,6 +81,7 @@ It holds `isConfigured`, `enabled`, `mode`, `merchantDisplayName` and the user's
 | Order list and order details | `VIEW_PAYMENTS` | Available (`access.view`) |
 | Requests module | `MANAGE_PAYMENTS` | Hidden |
 | Reconciliation module | `RECONCILE_PAYMENTS` | Hidden |
+| Reconciliation screens, links from exceptions | `RECONCILE_PAYMENTS` | Available (`access.reconcile`) |
 | Payment settings module | `MANAGE_PAYMENTS` | Shown, to switch payments on |
 | Per-tour enable on tour setup | `MANAGE_PAYMENTS` | Shown |
 | Offline payment, cancel request, reminders, resolve exception | `MANAGE_PAYMENTS` | Available |
@@ -203,13 +206,24 @@ flowchart TD
 
 `PaymentExceptionsScreen` lists cases across tours, open or resolved, filtered by tour and type, 50 per page. It is opened as a module (all tours) or from the dashboard count (that tour, with a back arrow). One list covers unknown and duplicate payments, late completions, failed refunds, reversals, settlement mismatches and unmatched bank lines; unmatched bank lines appear only to users who reconcile, when no tour is chosen.
 
-- **Open order** where the case has one. Links to the bank line and settlement are added with those screens (M7); until then their references are shown.
+- **Open order** where the case has one. Those who reconcile also get **Open bank line** (unmatched lines) and **Open settlement** (cases naming a settlement).
 - **Resolve** (`MANAGE_PAYMENTS`) records a note and moves no money.
 - **Retry refund** (`REFUND_PAYMENTS`) on an open failed refund. The case stays open until resolved.
 
-### Reconciliation (M7)
+### Reconciliation
 
-Settlements, bank statement uploads, bank lines (confirm, match, unmatch, ignore), bank formats and a period report with CSV export. Uploads follow the hotel upload pattern.
+`ReconciliationScreen` (module) leads to the screens below, all pushed screens except the upload. Routes are gated on `access.reconcile`. Reconciliation is not tied to the selected tour, and nothing in it moves money or changes an order.
+
+| Screen | What it does |
+| --- | --- |
+| `SettlementsScreen`, `SettlementDetailScreen` | Gateway settlements filtered by date and bank match; gross, fees, tax, net and each payment's or refund's result, with its order |
+| `BankUploadsScreen` | Uploads with status and counts |
+| `BankUploadScreen` (full-screen modal) | A new upload, or the status and row errors (`RowErrorTable`) of an earlier one |
+| `BankLinesScreen` | Lines filtered by status and by one of the latest uploads, 50 per page |
+| `BankFormatsScreen` | List, add and edit CSV formats |
+| `ReconciliationReportScreen` | Matched, unmatched, ignored, short and excess amounts of a period (this month at first), with CSV export |
+
+**Upload.** The app computes the file's SHA-256, asks for an upload URL, puts the file as `text/csv` and reads the upload every 3 s for up to 3 minutes, then offers **Check again**. The name and the format's size limit are checked first.
 
 ```mermaid
 flowchart TD
@@ -223,6 +237,13 @@ flowchart TD
   G -->|REJECTED| I[Show row errors; nothing applied]
   G -->|FAILED| J[Upload again to import the rest]
 ```
+
+**Bank lines.** A line opened from an exception is shown alone; there is no endpoint for one line, so the upload's pages are read until it is found. Suggestions are alternatives, each of the line's amount: **Confirm** matches one. A suggestion or match is described (from its settlement or order) when the line's section is opened. **Unmatch** also returns an ignored line.
+
+**Manual match** (`MatchBankLineDialog`). A credit takes one settlement not yet matched, or up to 50 offline bank transfers; a debit takes one refund made outside the gateway. Transfers and refunds are found in the orders of one tour (100 per page, with search), as the API lists no candidates; those another line already has are refused by the backend. The selected total is shown against the line amount, and a difference is allowed.
+
+**Bank formats.** `bankFormat.ts` mirrors the backend rules. A new format starts as a copy of `DEFAULT` and may not reuse an ID, as saving replaces the whole format. `maxFileBytes` is kept, not edited. The sample test runs the patterns as JavaScript expressions, which the backend runs as Python ones: a pattern using syntax of only one of them is refused.
+
 
 ### Existing screens and notifications (M8, M9)
 

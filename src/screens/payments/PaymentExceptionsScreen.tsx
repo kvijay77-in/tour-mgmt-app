@@ -38,6 +38,7 @@ import {
   exceptionHint,
   exceptionKey,
   exceptionLabel,
+  exceptionLinks,
   MAX_RESOLUTION_NOTE_LENGTH,
   mergeExceptionPages,
   RefundReference,
@@ -61,6 +62,8 @@ interface Props {
   backIcon: ScreenHeaderBackIcon;
   onBack: () => void;
   onOpenOrder: (tourId: string, orderId: string) => void;
+  onOpenBankLine: (uploadId: string, lineId: string) => void;
+  onOpenSettlement: (settlementId: string) => void;
 }
 
 interface Notice {
@@ -68,7 +71,9 @@ interface Notice {
   message: string;
 }
 
-export default function PaymentExceptionsScreen({ initialTourId, backIcon, onBack, onOpenOrder }: Props) {
+export default function PaymentExceptionsScreen({
+  initialTourId, backIcon, onBack, onOpenOrder, onOpenBankLine, onOpenSettlement,
+}: Props) {
   const { isOffline } = useOffline();
   const { access } = usePaymentsConfig();
   const { getAppUserDisplayName } = useNameDirectory();
@@ -201,6 +206,7 @@ export default function PaymentExceptionsScreen({ initialTourId, backIcon, onBac
     const hint = exceptionHint(item.type);
     const resolvedBy = item.resolvedBy ? getAppUserDisplayName(item.resolvedBy) : null;
     const { tourId, orderId } = item;
+    const { bankLine, settlementId } = exceptionLinks(item, access);
     return (
       <View style={styles.panel}>
         <Text style={styles.title}>{exceptionLabel(item.type)}</Text>
@@ -217,6 +223,20 @@ export default function PaymentExceptionsScreen({ initialTourId, backIcon, onBac
           {tourId && orderId ? (
             <TouchableOpacity accessibilityRole="button" onPress={() => onOpenOrder(tourId, orderId)} style={styles.button}>
               <Text style={styles.buttonText}>Open order</Text>
+            </TouchableOpacity>
+          ) : null}
+          {bankLine ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => onOpenBankLine(bankLine.uploadId, bankLine.lineId)}
+              style={styles.button}
+            >
+              <Text style={styles.buttonText}>Open bank line</Text>
+            </TouchableOpacity>
+          ) : null}
+          {settlementId ? (
+            <TouchableOpacity accessibilityRole="button" onPress={() => onOpenSettlement(settlementId)} style={styles.button}>
+              <Text style={styles.buttonText}>Open settlement</Text>
             </TouchableOpacity>
           ) : null}
           {refund ? (

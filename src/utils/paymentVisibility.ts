@@ -21,6 +21,8 @@ export interface PaymentsAccess {
   requests: boolean;
   exceptions: boolean;
   reconciliation: boolean;
+  /** Reconciliation screens, also reached from exceptions while payments are off */
+  reconcile: boolean;
   /** Settings and merchant screen; reachable while payments are off */
   settings: boolean;
   /** Per-tour "Payments enabled" switch on tour setup */
@@ -36,6 +38,7 @@ export const NO_PAYMENTS_ACCESS: PaymentsAccess = {
   requests: false,
   exceptions: false,
   reconciliation: false,
+  reconcile: false,
   settings: false,
   tourSwitch: false,
   manage: false,
@@ -50,13 +53,15 @@ export function getPaymentsAccess(
   const can = (permission: Permission) => hasPermission(role, permission);
   const view = can(Permission.VIEW_PAYMENTS);
   const manage = can(Permission.MANAGE_PAYMENTS);
+  const reconcile = can(Permission.RECONCILE_PAYMENTS);
   const inGroup = enabled && view;
   return {
     view,
     dashboard: inGroup,
     requests: inGroup && manage,
     exceptions: inGroup,
-    reconciliation: inGroup && can(Permission.RECONCILE_PAYMENTS),
+    reconciliation: inGroup && reconcile,
+    reconcile,
     settings: manage,
     tourSwitch: manage,
     manage,

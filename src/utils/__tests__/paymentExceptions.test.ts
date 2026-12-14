@@ -10,6 +10,7 @@ import {
   mergeExceptionPages,
   retryableRefund,
   validateResolutionNote,
+  exceptionLinks,
 } from '../paymentExceptions';
 
 const item = (change: Partial<PaymentException> = {}) => ({
@@ -71,5 +72,23 @@ describe('exception list', () => {
     expect(validateResolutionNote(' Refunded ')).toBeNull();
     expect(validateResolutionNote('  ')).toBe('Required');
     expect(validateResolutionNote('x'.repeat(501))).toBe('At most 500 characters');
+  });
+});
+
+describe('exceptionLinks', () => {
+  const access = { reconcile: true };
+
+  it('links an unmatched bank line and a settlement case', () => {
+    expect(exceptionLinks({ lineId: 'upl_1-0003', details: { uploadId: 'upl_1' } }, access))
+      .toEqual({ bankLine: { uploadId: 'upl_1', lineId: 'upl_1-0003' }, settlementId: null });
+    expect(exceptionLinks({ details: { settlementId: 'stl_1' } }, access))
+      .toEqual({ bankLine: null, settlementId: 'stl_1' });
+  });
+
+  it('offers nothing without the permission or the references', () => {
+    const none = { bankLine: null, settlementId: null };
+    expect(exceptionLinks({ lineId: 'l', details: { uploadId: 'u', settlementId: 's' } }, { reconcile: false }))
+      .toEqual(none);
+    expect(exceptionLinks({ details: { attemptId: 'a' } }, access)).toEqual(none);
   });
 });

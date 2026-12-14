@@ -111,7 +111,6 @@ export const MODULE_SECTIONS: ModuleSection[] = [
     ],
   },
   {
-    // Entries without getTarget are screens of later payment phases.
     id: 'payments',
     title: 'Payments',
     entries: [
@@ -141,6 +140,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
         title: 'Reconciliation',
         icon: 'account-balance',
         isVisible: (_user, payments) => payments.reconciliation,
+        getTarget: () => ({ route: 'PaymentReconciliation', params: undefined }),
       },
       {
         id: 'payment-settings',

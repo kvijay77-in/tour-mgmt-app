@@ -115,9 +115,21 @@ A gateway refund shows as **Pending** until the gateway confirms it. If it fails
 
 ### Work through payment exceptions
 
-**Payment exceptions** lists cases that need you, such as a duplicate payment or a failed refund, with what to do about each. Open it from Home for all tours, or tap **Open exceptions** on the dashboard for one tour. Use **Filters** to narrow by tour or type. Choose **Open order** to see the payment, **Retry refund** where one failed, and **Resolve** with a note once the case is dealt with. Resolving moves no money. Switch to **Resolved** to see past cases.
+**Payment exceptions** lists cases that need you, such as a duplicate payment or a failed refund, with what to do about each. Open it from Home for all tours, or tap **Open exceptions** on the dashboard for one tour. Use **Filters** to narrow by tour or type. Choose **Open order** to see the payment, **Open bank line** or **Open settlement** where the case has one, **Retry refund** where one failed, and **Resolve** with a note once the case is dealt with. Resolving moves no money. Switch to **Resolved** to see past cases.
 
 > 📸 **Screenshot:** Payment exceptions
+
+### Reconcile with your bank
+
+**Reconciliation** checks that the money the app shows really reached, or left, your bank account. Matching never moves money or changes an order.
+
+1. Open **Reconciliation → Bank formats** once for each bank. **DEFAULT** is provided. For another layout choose **New**, enter the header names as the bank writes them, the date format and delimiter, try a description from your statement under **Test with a sample description**, then **Save**.
+2. In **Bank uploads**, choose **Upload**, pick the format and the CSV file (saved as UTF-8), then **Upload**. When it is **Completed** choose **View lines**. A **Rejected** file lists every bad row and imports nothing: correct it and upload it again. If it **Failed**, upload the same file again. Lines already imported from an earlier statement are skipped.
+3. In **Bank lines**, lines with a clear reference are matched for you. For a **Suggested** line, open **Suggestions**, check the entry and **Confirm**. For an **Unmatched** line choose **Match…**: a settlement, one or more bank transfers recorded by staff, or, for money paid out, a refund you made outside the gateway. The total of your choice is compared with the line; a difference is allowed and reported as short or excess.
+4. **Ignore** lines that are not tour payments, giving a reason. **Unmatch** undoes a match, and **Stop ignoring** brings a line back.
+5. **Settlements** shows what the gateway paid out, with fees and tax, and the orders in each. **Report** totals matched, unmatched, short and excess amounts for a period; **Export** saves its lines as a CSV file.
+
+> 📸 **Screenshot:** Bank upload, bank lines and the report
 
 ### Manage people, files and messages
 

@@ -72,6 +72,14 @@ import PaymentOrderDetailScreen from '../screens/payments/PaymentOrderDetailScre
 import PaymentRequestsScreen from '../screens/payments/PaymentRequestsScreen';
 import PaymentRequestCreateScreen from '../screens/payments/PaymentRequestCreateScreen';
 import PaymentExceptionsScreen from '../screens/payments/PaymentExceptionsScreen';
+import ReconciliationScreen from '../screens/payments/ReconciliationScreen';
+import SettlementsScreen from '../screens/payments/SettlementsScreen';
+import SettlementDetailScreen from '../screens/payments/SettlementDetailScreen';
+import BankUploadsScreen from '../screens/payments/BankUploadsScreen';
+import BankUploadScreen from '../screens/payments/BankUploadScreen';
+import BankLinesScreen from '../screens/payments/BankLinesScreen';
+import BankFormatsScreen from '../screens/payments/BankFormatsScreen';
+import ReconciliationReportScreen from '../screens/payments/ReconciliationReportScreen';
 import { usePaymentsConfig } from '../context/PaymentsConfigContext';
 import { EventSessionProvider } from '../context/EventSessionContext';
 import { SyncStatusProvider } from '../context/SyncStatusContext';
@@ -348,8 +356,79 @@ function PaymentExceptionsRoute({ navigation, route }: NativeStackScreenProps<Ap
       backIcon={tourId ? 'arrow-back' : 'home'}
       onBack={() => (tourId ? navigation.goBack() : navigation.dispatch(goHomeAction()))}
       onOpenOrder={(orderTourId, orderId) => navigation.navigate('PaymentOrderDetail', { tourId: orderTourId, orderId })}
+      onOpenBankLine={(uploadId, lineId) => navigation.navigate('BankLines', { uploadId, lineId })}
+      onOpenSettlement={(settlementId) => navigation.navigate('SettlementDetail', { settlementId })}
     />
   );
+}
+
+function PaymentReconciliationRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'PaymentReconciliation'>) {
+  return (
+    <ReconciliationScreen
+      onClose={() => navigation.dispatch(goHomeAction())}
+      onOpen={(route) => navigation.navigate(route)}
+    />
+  );
+}
+
+function SettlementsRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'Settlements'>) {
+  return (
+    <SettlementsScreen
+      onBack={() => navigation.goBack()}
+      onOpenSettlement={(settlementId) => navigation.navigate('SettlementDetail', { settlementId })}
+    />
+  );
+}
+
+function SettlementDetailRoute({ navigation, route }: NativeStackScreenProps<AppStackParamList, 'SettlementDetail'>) {
+  return (
+    <SettlementDetailScreen
+      settlementId={route.params.settlementId}
+      onBack={() => navigation.goBack()}
+      onOpenOrder={(tourId, orderId) => navigation.navigate('PaymentOrderDetail', { tourId, orderId })}
+    />
+  );
+}
+
+function BankUploadsRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'BankUploads'>) {
+  return (
+    <BankUploadsScreen
+      onBack={() => navigation.goBack()}
+      onNewUpload={() => navigation.navigate('BankUpload')}
+      onOpenUpload={(uploadId) => navigation.navigate('BankUpload', { uploadId })}
+    />
+  );
+}
+
+function BankUploadRoute({ navigation, route }: NativeStackScreenProps<AppStackParamList, 'BankUpload'>) {
+  return (
+    <BankUploadScreen
+      uploadId={route.params?.uploadId}
+      onClose={() => navigation.goBack()}
+      // The modal closes into the lines.
+      onViewLines={(uploadId) => navigation.replace('BankLines', { uploadId })}
+    />
+  );
+}
+
+function BankLinesRoute({ navigation, route }: NativeStackScreenProps<AppStackParamList, 'BankLines'>) {
+  return (
+    <BankLinesScreen
+      initialUploadId={route.params?.uploadId}
+      initialLineId={route.params?.lineId}
+      onBack={() => navigation.goBack()}
+      onOpenOrder={(tourId, orderId) => navigation.navigate('PaymentOrderDetail', { tourId, orderId })}
+      onOpenSettlement={(settlementId) => navigation.navigate('SettlementDetail', { settlementId })}
+    />
+  );
+}
+
+function BankFormatsRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'BankFormats'>) {
+  return <BankFormatsScreen onBack={() => navigation.goBack()} />;
+}
+
+function ReconciliationReportRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'ReconciliationReport'>) {
+  return <ReconciliationReportScreen onBack={() => navigation.goBack()} />;
 }
 
 function AppStack() {
@@ -483,6 +562,20 @@ function AppStack() {
       {payments.manage && <Stack.Screen name="PaymentRequests" component={PaymentRequestsRoute} />}
       {payments.manage && <Stack.Screen name="PaymentRequestCreate" component={PaymentRequestCreateRoute} />}
       {payments.settings && <Stack.Screen name="PaymentSettings" component={PaymentSettingsRoute} />}
+      {payments.reconcile && <Stack.Screen name="PaymentReconciliation" component={PaymentReconciliationRoute} />}
+      {payments.reconcile && <Stack.Screen name="Settlements" component={SettlementsRoute} />}
+      {payments.reconcile && <Stack.Screen name="SettlementDetail" component={SettlementDetailRoute} />}
+      {payments.reconcile && <Stack.Screen name="BankUploads" component={BankUploadsRoute} />}
+      {payments.reconcile && (
+        <Stack.Screen
+          name="BankUpload"
+          component={BankUploadRoute}
+          options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+        />
+      )}
+      {payments.reconcile && <Stack.Screen name="BankLines" component={BankLinesRoute} />}
+      {payments.reconcile && <Stack.Screen name="BankFormats" component={BankFormatsRoute} />}
+      {payments.reconcile && <Stack.Screen name="ReconciliationReport" component={ReconciliationReportRoute} />}
     </Stack.Navigator>
   );
 }
