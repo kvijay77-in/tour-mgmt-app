@@ -1,6 +1,6 @@
 # Events, hotels and baggage
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-13_
 
 An event definition describes activities; a dated occurrence makes them available for a tour. Authorized staff scan the appropriate rider or baggage code for activities in an active occurrence, inspect its dashboard and rider progress, and reconcile baggage at the appropriate step. Crew and hotel users see only activities allowed by their assignments. Administrators manage event definitions and occurrences; Super Users can manage occurrences but not definitions. Event scanning supports the mobile offline queue subject to local readiness and later server validation.
 
@@ -20,6 +20,13 @@ Self-service is a gate: an explicit **Not allowed** at the event, activity, occu
 ### Activity effects and inputs
 
 An activity can have no effect or collect inputs (text, one choice, several choices, yes/no). On applicant events it can also pre-register the applicant (one such activity, first in the list), decide a status, withdraw, allocate a Rider ID or collect another applicant's ID. Applicant activities can limit which statuses may record them and can send a notification when recorded.
+
+### Payment activities
+
+- On tour rider and applicant events, an activity with no effect or that collects inputs can require a **payment**: amount, description and, on applicant events, the status to set on success. Enabling payment makes the activity self-service; an explicit **Not allowed** on the event, occurrence or override still pauses it. Each priced add-on is its own activity.
+- The payment fields are locked once the first payment exists. Occurrence overrides cannot change them.
+- Riders pay in the Rider App. Staff cannot scan or record a payment activity; they use **Record offline payment** ([Payments](payments.md)). Records created by a payment cannot be cancelled.
+- Activity Log, rider progress and the event dashboard show the `PAYMENT` method with a **Paid** label, and staff offline payments as `MANUAL` with a link to the order.
 
 ### Quick controls
 
