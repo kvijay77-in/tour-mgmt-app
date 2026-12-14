@@ -86,6 +86,11 @@ export function effectAllowsPayment(effect: ActivityEffect): boolean {
   return effect === 'NONE' || effect === 'CAPTURE_INPUT';
 }
 
+/** An activity completed by paying: staff neither record nor scan it. */
+export function isPaymentActivity(activity: Pick<EventActivity, 'payment'>): boolean {
+  return activity.payment?.enabled === true;
+}
+
 /** Why the activity cannot be completed by paying, or null when it can. */
 export function paymentBlocker(
   activity: Pick<EventActivity, 'effect' | 'inputFields' | 'variantOptions'>,

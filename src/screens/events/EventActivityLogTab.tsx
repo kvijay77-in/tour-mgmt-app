@@ -20,15 +20,19 @@ import {
   queueEventRecordCancel,
 } from '../../services/sync/eventSyncService';
 import { LocalEventActivityRecord } from '../../services/database/eventRecordStore';
-import { ActivityOutcome, EventActivityRecord, Permission } from '../../types/models';
+import { EventActivityRecord, Permission } from '../../types/models';
 import {
   buildLogEntries,
   compareRiderIds,
   formatLocalTime,
+  isPaymentRecord,
   LogEntry,
+  RecordLabel,
+  recordLabel,
   sortCancelled,
 } from '../../utils/eventProgress';
 import { isApplicantEvent } from '../../utils/eventEffects';
+import { paymentBadge } from '../../utils/paymentPresentation';
 import { hasPermission } from '../../utils/permissions';
 import { logger } from '../../utils/logger';
 import { useAuth } from '../../context/AuthContext';
@@ -37,17 +41,20 @@ import { useTour } from '../../context/TourContext';
 import ActivityFilterDropdown from '../../components/events/ActivityFilterDropdown';
 import ConfirmDialog from '../../components/artifacts/ConfirmDialog';
 import EventRiderCardModal from '../../components/events/EventRiderCardModal';
+import ToneBadge from '../../components/payments/ToneBadge';
+import { useOpenPaymentOrder } from '../../components/payments/useOpenPaymentOrder';
 import StatusBanner from '../../components/events/StatusBanner';
 
 const TAG = 'EventActivityLogTab';
 const EMPTY_RECORDS: readonly EventActivityRecord[] = [];
 
-function outcomeBadge(entry: Pick<LogEntry, 'isFlagged' | 'outcome' | 'method'>): { label: string; color: string } {
-  if (entry.isFlagged) return { label: 'Flagged', color: COLORS.danger };
-  if (entry.outcome === ActivityOutcome.OPTED_OUT) return { label: 'Opted out', color: COLORS.warning };
-  if (entry.method === 'SELF_SERVICE') return { label: 'Self', color: COLORS.primary };
-  return { label: 'Completed', color: COLORS.success };
-}
+const RECORD_LABEL_COLORS: Record<RecordLabel, string> = {
+  Flagged: COLORS.danger,
+  'Opted out': COLORS.warning,
+  Paid: COLORS.success,
+  Self: COLORS.primary,
+  Completed: COLORS.success,
+};
 
 function syncBadge(syncStatus: LocalEventActivityRecord['syncStatus'] | null): { label: string; color: string } | null {
   if (!syncStatus || syncStatus === 'SYNCED') return null;
@@ -71,6 +78,7 @@ export default function EventActivityLogTab() {
     activities,
     riderStatuses,
     localRecords,
+    paymentStatuses,
     isRefreshing,
     reload,
     refreshProgressSoon,
@@ -86,6 +94,13 @@ export default function EventActivityLogTab() {
 
   const canCancel = Boolean(user?.userRole && hasPermission(user.userRole, Permission.EVENT_SCAN))
     && occurrence?.status === 'ACTIVE';
+
+  const openOrder = useOpenPaymentOrder();
+  // The rider card closes first, or it would stay over the order.
+  const viewOrder = useMemo(() => (openOrder ? (orderId: string) => {
+    setSelectedRiderId(null);
+    openOrder(orderId);
+  } : undefined), [openOrder]);
 
   const records = dashboard?.records ?? EMPTY_RECORDS;
   const activityNames = useMemo(
@@ -152,7 +167,13 @@ export default function EventActivityLogTab() {
     const name = isApplicantEvent(event)
       ? ridersById.get(item.riderId)?.name
       : getRiderDisplayName(item.riderId).name;
-    const outcome = outcomeBadge(item);
+    const label = recordLabel(item);
+    const color = RECORD_LABEL_COLORS[label];
+    const { paymentOrderId } = item;
+    // A payment record shows what has happened to its money since.
+    const payment = label === 'Paid'
+      ? paymentBadge((paymentOrderId ? paymentStatuses.get(paymentOrderId) : undefined) ?? 'PAID')
+      : null;
     const sync = syncBadge(item.syncStatus);
     const recordForCancel = item.source === 'DEVICE'
       ? localRecords.find((record) => `local:${record.localId}` === item.key) ?? null
@@ -169,7 +190,9 @@ export default function EventActivityLogTab() {
           <Text numberOfLines={1} style={styles.rowTitle}>
             {[formatLocalTime(item.timestamp), item.riderId, name].filter(Boolean).join(' · ')}
           </Text>
-          <Text style={[styles.badge, { borderColor: outcome.color, color: outcome.color }]}>{outcome.label}</Text>
+          {payment
+            ? <ToneBadge label={payment.label} tone={payment.tone} />
+            : <Text style={[styles.badge, { borderColor: color, color }]}>{label}</Text>}
         </View>
 
         <Text style={styles.rowMeta}>
@@ -180,7 +203,17 @@ export default function EventActivityLogTab() {
 
         <View style={styles.rowFooter}>
           {sync ? <Text style={[styles.badge, { borderColor: sync.color, color: sync.color }]}>{sync.label}</Text> : null}
-          {recordForCancel && canCancel ? (
+          {paymentOrderId && viewOrder ? (
+            <TouchableOpacity
+              accessibilityLabel={`View payment order for ${item.riderId}`}
+              accessibilityRole="link"
+              onPress={() => viewOrder(paymentOrderId)}
+              style={styles.smallButton}
+            >
+              <Text style={styles.retryText}>View order</Text>
+            </TouchableOpacity>
+          ) : null}
+          {recordForCancel && canCancel && !isPaymentRecord(item) ? (
             <TouchableOpacity
               accessibilityLabel={`Cancel scan for ${item.riderId}`}
               accessibilityRole="button"
@@ -328,6 +361,8 @@ export default function EventActivityLogTab() {
         rider={selectedRider}
         statuses={selectedRiderId ? riderStatuses.get(selectedRiderId) : undefined}
         visible={Boolean(selectedRider)}
+        onViewOrder={viewOrder}
+        paymentStatuses={paymentStatuses}
       />
     </View>
   );

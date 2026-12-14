@@ -17,7 +17,7 @@ This app holds only the **Payment Foundation** screens. It has no Payment Integr
 | Offline payments, requests and reminders | Built (M5) |
 | Refunds and exceptions | Built (M6) |
 | Reconciliation and bank upload | Built (M7) |
-| Paid badges, scan exclusion, notification targets | Planned (M8) |
+| Paid badges, scan exclusion, notification targets | Built (M8) |
 | Email fields on notification rules | Planned (M9) |
 
 Sections about planned parts describe the agreed design, not working screens.
@@ -31,10 +31,11 @@ Sections about planned parts describe the agreed design, not working screens.
 | `src/context/PaymentsConfigContext.tsx` | Platform configuration and the user's access |
 | `src/utils/paymentVisibility.ts` | Who sees and does what |
 | `src/utils/paymentSettingsForm.ts` | Settings and merchant validation |
-| `src/utils/paymentPresentation.ts` | Labels, timeline lines, order filters, dashboard grouping |
+| `src/utils/paymentPresentation.ts` | Labels, participant and record status, timeline lines, order filters, dashboard grouping |
 | `src/utils/csvExport.ts` | CSV download (web) or share sheet (mobile) |
 | `src/utils/offlinePayment.ts` | What can be paid offline, the form and the request |
 | `src/utils/paymentRequests.ts` | Request form, grouping and reminders |
+| `src/utils/applicantPayments.ts` | An applicant's fee and add-ons with their payment status |
 | `src/utils/refunds.ts`, `src/utils/paymentExceptions.ts` | Refund rules and form; exception labels and actions |
 | `src/utils/bankFormat.ts`, `src/utils/bankMatching.ts`, `src/utils/reconciliation.ts` | Bank format form and reference test; match candidates and totals; labels, period and upload rules |
 | `src/services/artifacts/fileHash.ts` | SHA-256 of the picked statement |
@@ -155,11 +156,11 @@ The routes are gated on `access.view`, not on the switch, so a screen in use doe
 
 | Where | Offered for | Shown when |
 | --- | --- | --- |
-| Applicant detail panel, **Payments** | Priced activities of the active occurrences whose eligible statuses include the applicant's (`applicantPayables`) | Tour is `OPEN`, as for other applicant records |
+| Applicant detail panel, **Payments** | Priced activities of the active occurrences whose eligible statuses include the applicant's (`applicantPayables`), without a paid, expired, cancelled or reversed order | Tour is `OPEN`, as for other applicant records |
 | Occurrence dashboard rider pop-up, and Rider progress | A tour rider's priced activity still `PENDING` on an `ACTIVE` occurrence (`canRecordRiderPayment`) | Online |
 | Order details | An `OPEN` or `IN_PROGRESS` request that has not expired | Online |
 
-All need `MANAGE_PAYMENTS`. Staff see a payment already made only as the backend's refusal until M8 adds the payment status to applicant rows.
+All need `MANAGE_PAYMENTS`. A payment the app has not loaded yet, for example a rider's, is refused by the backend (`ALREADY_PAID`).
 
 ```mermaid
 sequenceDiagram
@@ -245,9 +246,40 @@ flowchart TD
 **Bank formats.** `bankFormat.ts` mirrors the backend rules. A new format starts as a copy of `DEFAULT` and may not reuse an ID, as saving replaces the whole format. `maxFileBytes` is kept, not edited. The sample test runs the patterns as JavaScript expressions, which the backend runs as Python ones: a pattern using syntax of only one of them is refused.
 
 
-### Existing screens and notifications (M8, M9)
+### Existing screens
 
-Applicants and event dashboards show **Paid** badges linking to the order. Records with a `paymentOrderId` have no Cancel. Payment activities cannot be recorded or scanned by staff, who use **Record offline payment**. Payment notifications open the order, exception or upload. Notification rules gain optional email fields.
+**Applicants** (`VIEW_PAYMENTS`, also while payments are off). `useApplicantOrders` reads the activity orders of the tour's applicant events (all pages) each time the screen reloads. `applicantPaymentLines` gives one line per order, plus one per priced activity still payable without an order.
+
+- The list and the detail panel show each line's status badge: the [participant status](#participant-status) of the order, or **Not paid**. A badge, and **View order** in the panel, open the order.
+- When the status cannot be loaded, the panel says so, nothing is shown as unpaid, and the rest of the screen works.
+
+**Event dashboards.** A record is a payment record when its method is `PAYMENT` (online) or it has a `paymentOrderId` (offline, method `MANUAL`); `isPaymentRecord` in `eventProgress.ts`.
+
+| Where | Shows |
+| --- | --- |
+| Rider pop-up (Event progress, Activity Log) | Payment badge and **View order** |
+| Activity Log rows | Payment badge and **View order**; never a Cancel |
+| Rider progress | Payment badge and **View order** |
+
+Order links need `VIEW_PAYMENTS` and a connection (`useOpenPaymentOrder`).
+
+The badge reads **Paid** unless money was taken back. A refund or reversal changes no record, so `useRecordPaymentStatuses` reads the orders of the event (dashboards, shared by their tabs) or of the participant (Rider progress) and matches them by `paymentOrderId`.
+
+- **Needs** `VIEW_PAYMENTS`, a connection and at least one payment record.
+- **Loads** when the screen comes into focus, on a manual refresh and when a new payment record appears. It is left out of the 15 s progress poll, as the backend reads each listed order separately.
+- **Otherwise**, or when loading fails, the badge reads **Paid**. Pit Stop users, Hotel Staff and Guests have no `PAYMENT_VIEW` in the backend.
+
+**Offline,** Rider progress marks payment records from the saved dashboard of the occurrence it was opened from. Nothing extra is stored for this.
+
+### Participant status
+
+`participantPaymentStatus` (`paymentPresentation.ts`) is the order's display status, except that `PARTLY_REFUNDED` shows as **Paid** while the paid amount less refunds still covers the price, as after a duplicate payment is returned. Order lists and details show the backend status.
+
+**No staff records.** An activity with payment enabled (`isPaymentActivity`) is left out of the applicant actions and of the Scan tab's activities, also offline, so no scan is queued that the backend would refuse (`USE_OFFLINE_PAYMENT`). The Scan tab names the activities left out. A scan already queued when the price was set is rejected and listed under **Sync issues**.
+
+**Notifications.** The targets `PaymentOrderDetail` (`tourId`, `orderId`), `PaymentExceptions` (optional `tourId`) and `BankUploads` (optional `uploadId`, which opens that upload) are routed by `notificationRouting.ts` from `target.params`. A missing required value opens the inbox.
+
+Email fields on notification rules are planned (M9).
 
 ## Amounts
 

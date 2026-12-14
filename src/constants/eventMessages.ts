@@ -65,6 +65,11 @@ export const EVENT_ERROR_MESSAGES: Record<string, EventErrorMessage> = {
   BAGGAGE_DISPOSITION_REQUIRED: { message: null, kind: 'error' },
   BAGGAGE_NOT_RETAINED: { message: 'Baggage is not currently retained for this rider.', kind: 'error' },
   RECORD_NOT_FOUND: { message: 'Activity record not found.', kind: 'error' },
+  USE_OFFLINE_PAYMENT: {
+    message: 'This activity is paid for. An Administrator records it with Record offline payment.',
+    kind: 'warning',
+  },
+  PAYMENT_RECORD_NOT_CANCELLABLE: { message: 'A payment record cannot be cancelled.', kind: 'info' },
   RECORD_ALREADY_CANCELLED: { message: 'This activity record has already been cancelled.', kind: 'info' },
   USER_NOT_FOUND: { message: 'User not found.', kind: 'error' },
   USER_ALREADY_EXISTS: { message: 'A user with this ID already exists.', kind: 'error' },
@@ -161,6 +166,8 @@ export const EVENT_SCAN_MESSAGES = {
   NO_ACTIVITIES_ENABLED: 'No activities are enabled for this occurrence.',
   NOT_AVAILABLE_OFFLINE: 'This occurrence is not in the offline cache. Connect to the internet and try again.',
   SELECT_ACTIVITY: 'Select an activity to start scanning.',
+  PAYMENT_ACTIVITIES:
+    'Paid activities are not scanned: {activities}. An Administrator uses Record offline payment.',
   RECORDED: 'Recorded: {rider} · {activity}',
   RECORDED_FLAGGED: 'Recorded late and flagged for review: {rider} · {activity}',
   QUEUED: 'Saved on this device: {rider} · {activity}. It will be sent when the connection returns.',

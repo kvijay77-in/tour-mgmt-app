@@ -54,6 +54,7 @@ Event registration defaults off. When enabled, rider registration is required fo
 - **Web** (width from `DESKTOP_MIN_WIDTH`): table with status chips, search, row selection and a bulk bar; a row opens `ApplicantDetailPanel` as a side drawer.
 - **Mobile:** list with the same selection; the detail panel is a full-screen sheet.
 - With `MANAGE_PAYMENTS`, the detail panel, the dashboard rider pop-up and Rider progress offer **Record offline payment** for priced activities ([payments design](payments.md#offline-payments)).
+- With `VIEW_PAYMENTS`, the list and detail panel show the payment status of the fee and add-ons. Payment activities are never offered as staff actions ([payments design](payments.md#existing-screens)).
 - `ApplicantActionDialog` confirms, then `runApplicantAction` posts one record per applicant in pre-registration order and reports each result. Allocation shows the next Rider ID (from the tour's format and `riderSeq`), accepts a manual ID for a single applicant and warns about missing personal codes.
 
 See [requirements](../requirements/events-hotels-baggage.md) and the [backend API reference](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/api-reference.md).
@@ -66,6 +67,7 @@ See [requirements](../requirements/events-hotels-baggage.md) and the [backend AP
 - **QUEUED** is a client-only status: this device's unsynced local scans override a PENDING server status and do not change server totals.
 - Activities for the stepper, filter and totals follow `summary.activities`, mapped to the event's activities and ordered by `sequenceNo`; without a summary the effective-enabled activities are used.
 - Pure helpers (statuses, sorting, totals, log merging) are in `src/utils/eventProgress.ts`. Filter and sort state is shared across dashboard tabs and resets when another occurrence is opened.
+- Offline, Rider progress takes the opened occurrence's statuses from the snapshot's records (`savedRiderStatuses`), as the rider pop-up does: a progress refresh updates the records, not the saved rider rows.
 - The snapshot in `event_dashboard_snapshots` is `{ tourId, dashboard, reconciliation }`, where `dashboard` is the full payload with progress merged in. A stored snapshot without `dashboard.summary` (older format) is treated as not saved.
 
 ## Tabbed occurrence dashboard
@@ -74,6 +76,6 @@ See [requirements](../requirements/events-hotels-baggage.md) and the [backend AP
 
 Event progress shows a rider-ID row with a label-free stepper per activity; the activity dropdown zooms in on one activity (zoom-out button clears it), the sort toggle orders fewest-done first (zoomed: not done first), and tapping a row opens `EventRiderCardModal`. Totals come from `summary`; the reconciliation tile is on this tab.
 
-Activity Log merges server `records[]` and `cancelled[]` with this device's local event records. It shares the same activity filter as Event progress, shows local-time rows with outcome badges (`Opted out`, `Flagged`, `Self`) and sync badges for device records (`Queued`, `Failed`), and includes cancellation details (time, user, reason). Failed local records can be retried from the log; cancel/remove actions are available for scan-permitted users while the occurrence is active. Users without `VIEW_DASHBOARD` see device-only records for the occurrence plus an informational note.
+Activity Log merges server `records[]` and `cancelled[]` with this device's local event records. It shares the same activity filter as Event progress, shows local-time rows with outcome badges (`Opted out`, `Flagged`, `Paid`, `Self`; a payment record shows its [current payment status](payments.md#existing-screens)) and sync badges for device records (`Queued`, `Failed`), and includes cancellation details (time, user, reason). Failed local records can be retried from the log; cancel/remove actions are available for scan-permitted users while the occurrence is active, except on payment records, which have **View order** instead. Users without `VIEW_DASHBOARD` see device-only records for the occurrence plus an informational note.
 
-Scan tab keeps scanning, manual entry, confirmation and last-result feedback; recent scans and sync-issue management live in Activity Log.
+Scan tab keeps scanning, manual entry, confirmation and last-result feedback; recent scans and sync-issue management live in Activity Log. Activities completed by paying are not selectable ([payments design](payments.md#existing-screens)).

@@ -37,6 +37,48 @@ describe('notificationRouting', () => {
     });
   });
 
+  it('reads the values of target.params, as the backend sends them', () => {
+    const target = { screen: 'Applicants', params: { tourId: 'TOT-2027' } };
+    expect(getNotificationNavigationTarget({ screen: target.screen, payload: { target } })).toEqual({
+      route: 'Applicants',
+      params: { tourId: 'TOT-2027' },
+    });
+  });
+
+  it('opens a payment order when both IDs are given', () => {
+    const open = (params: Record<string, string>) => getNotificationNavigationTarget({
+      screen: 'PaymentOrderDetail',
+      payload: { target: { params } },
+    });
+    expect(open({ tourId: 'TOT-2027', orderId: 'ord_1' })).toEqual({
+      route: 'PaymentOrderDetail',
+      params: { tourId: 'TOT-2027', orderId: 'ord_1' },
+    });
+    expect(open({ tourId: 'TOT-2027' })).toEqual({ route: 'Notifications', params: undefined });
+  });
+
+  it('opens payment exceptions, for the tour when one is named', () => {
+    expect(getNotificationNavigationTarget({ screen: 'PaymentExceptions', payload: { tourId: 'TOT-2027' } })).toEqual({
+      route: 'PaymentExceptions',
+      params: { tourId: 'TOT-2027' },
+    });
+    expect(getNotificationNavigationTarget({ screen: 'PaymentExceptions' })).toEqual({
+      route: 'PaymentExceptions',
+      params: undefined,
+    });
+  });
+
+  it('opens the notified bank upload, or the upload list', () => {
+    expect(getNotificationNavigationTarget({
+      screen: 'BankUploads',
+      payload: { target: { params: { uploadId: 'upl_1' } } },
+    })).toEqual({ route: 'BankUpload', params: { uploadId: 'upl_1' } });
+    expect(getNotificationNavigationTarget({ screen: 'BankUploads' })).toEqual({
+      route: 'BankUploads',
+      params: undefined,
+    });
+  });
+
   it('maps backend compatibility aliases', () => {
     expect(getNotificationNavigationTarget({ screen: 'RideStatus' })).toEqual({
       route: 'MainTabs',

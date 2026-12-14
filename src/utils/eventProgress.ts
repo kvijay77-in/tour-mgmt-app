@@ -4,7 +4,7 @@
  * See docs/design/events.md.
  */
 
-import type { EventDashboardSummary } from '../types/api';
+import type { DashboardActivityStatus, EventDashboardSummary, OccurrenceDashboardResponse } from '../types/api';
 import {
   ActivityOutcome,
   EventActivityRecord,
@@ -81,6 +81,8 @@ export interface LogEntry {
   isFlagged: boolean;
   variantSelected: string | null;
   scannedBy: string | null;
+  /** Set on records made by a payment; null on this device's scans */
+  paymentOrderId: string | null;
   source: 'SERVER' | 'DEVICE';
   syncStatus: 'PENDING' | 'SYNCED' | 'FAILED' | null;
 }
@@ -194,6 +196,24 @@ export function deriveRiderStatuses(
   return result;
 }
 
+/**
+ * One participant's statuses in a saved dashboard, or null when it knows nothing
+ * of them. Taken from the records, as the rider pop-up does: a progress refresh
+ * updates the saved records but not the saved rider rows.
+ */
+export function savedRiderStatuses(
+  dashboard: Pick<OccurrenceDashboardResponse, 'riders' | 'records' | 'summary'>,
+  riderId: string,
+): Record<string, DashboardActivityStatus> | null {
+  const known = dashboard.riders.some((rider) => rider.riderId === riderId)
+    || dashboard.records.some((record) => record.riderId === riderId);
+  if (!known) return null;
+  const activityIds = dashboard.summary.activities.map((activity) => activity.activityId);
+  // Saved records are never queued ones, so only server statuses come out.
+  return deriveRiderStatuses([{ riderId }], dashboard.records, activityIds)
+    .get(riderId) as Record<string, DashboardActivityStatus>;
+}
+
 /** Unsynced local records turn a PENDING server status into QUEUED. */
 export function applyLocalQueued(
   statuses: RiderStatusMap,
@@ -293,6 +313,7 @@ export function buildLogEntries(
     isFlagged: record.isFlagged,
     variantSelected: record.variantSelected ?? null,
     scannedBy: record.scannedBy ?? null,
+    paymentOrderId: record.paymentOrderId ?? null,
     source: 'SERVER',
     syncStatus: null,
   }));
@@ -313,6 +334,7 @@ export function buildLogEntries(
       isFlagged: record.isFlagged,
       variantSelected: record.variantSelected,
       scannedBy: null,
+      paymentOrderId: null,
       source: 'DEVICE',
       syncStatus: record.syncStatus,
     });
@@ -321,6 +343,47 @@ export function buildLogEntries(
   return entries
     .filter((entry) => !activityFilter || entry.activityId === activityFilter)
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+}
+
+/**
+ * Made by an online (PAYMENT) or offline (MANUAL with an order) payment. Such a
+ * record shows as paid and cannot be cancelled.
+ */
+export function isPaymentRecord(record: {
+  method?: EventRecordMethod;
+  paymentOrderId?: string | null;
+}): boolean {
+  return record.method === 'PAYMENT' || Boolean(record.paymentOrderId);
+}
+
+/** Payment records by occurrence: activityId → order ID, when known. */
+export function paymentsByOccurrence(
+  records: ReadonlyArray<{
+    occurrenceId: string;
+    activityId: string;
+    method?: EventRecordMethod;
+    paymentOrderId?: string | null;
+  }>,
+): Map<string, Map<string, string | undefined>> {
+  const result = new Map<string, Map<string, string | undefined>>();
+  records.filter(isPaymentRecord).forEach((record) => {
+    const activities = result.get(record.occurrenceId) ?? new Map<string, string | undefined>();
+    activities.set(record.activityId, record.paymentOrderId ?? undefined);
+    result.set(record.occurrenceId, activities);
+  });
+  return result;
+}
+
+export type RecordLabel = 'Flagged' | 'Opted out' | 'Paid' | 'Self' | 'Completed';
+
+/** The one label a record shows in the activity log. */
+export function recordLabel(
+  record: Pick<LogEntry, 'isFlagged' | 'outcome' | 'method' | 'paymentOrderId'>,
+): RecordLabel {
+  if (record.isFlagged) return 'Flagged';
+  if (record.outcome === ActivityOutcome.OPTED_OUT) return 'Opted out';
+  if (isPaymentRecord(record)) return 'Paid';
+  return record.method === 'SELF_SERVICE' ? 'Self' : 'Completed';
 }
 
 /** Newest cancellation first. */

@@ -3,6 +3,8 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { COLORS, EVENT_ACTIVITY_STEP_COLORS } from '../../constants/colors';
 import { ActivityStep, ActivityStepStatus } from '../../utils/eventActivity';
+import type { PaymentTone } from '../../utils/paymentPresentation';
+import ToneBadge from '../payments/ToneBadge';
 
 type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
 
@@ -28,6 +30,8 @@ export interface ActivityStepperProps {
   steps: Array<ActivityStep & {
     isSelf?: boolean;
     meta?: string;
+    /** Status of the payment that completed it */
+    payment?: { label: string; tone: PaymentTone };
     /** A button under the step, e.g. recording its payment */
     action?: { label: string; onPress: () => void };
   }>;
@@ -44,7 +48,7 @@ export default function ActivityStepper({ steps }: ActivityStepperProps) {
           <View
             // A grouped step would hide its button from screen readers.
             accessible={!step.action}
-            accessibilityLabel={`${step.name}, ${label}${step.isSelf ? ', self' : ''}${step.mandatory ? ', mandatory' : ''}`}
+            accessibilityLabel={`${step.name}, ${label}${step.payment ? `, ${step.payment.label}` : ''}${step.isSelf ? ', self' : ''}${step.mandatory ? ', mandatory' : ''}`}
             key={step.activityId}
             style={styles.step}
           >
@@ -59,6 +63,7 @@ export default function ActivityStepper({ steps }: ActivityStepperProps) {
                 {step.mandatory ? <Text style={styles.mandatory}> · Mandatory</Text> : null}
               </Text>
               <Text style={[styles.status, { color }]}>{label}</Text>
+              {step.payment ? <ToneBadge label={step.payment.label} tone={step.payment.tone} /> : null}
               {step.meta ? <Text style={styles.meta}>{step.meta}</Text> : null}
               {step.action ? (
                 <TouchableOpacity accessibilityRole="button" onPress={step.action.onPress} style={styles.action}>

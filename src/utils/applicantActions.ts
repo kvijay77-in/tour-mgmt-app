@@ -15,7 +15,7 @@ import type {
 import { ApplicantStatus as Status, OccurrenceStatus } from '../types/models';
 import { canTransition, eligibleStatusesFor } from './applicantStatus';
 import { findActivityOverride, getEffectiveActivityEnabled } from './eventActivity';
-import { effectOf, isApplicantEvent } from './eventEffects';
+import { effectOf, isApplicantEvent, isPaymentActivity } from './eventEffects';
 import { activityWindow, isWithinWindow, occurrenceWindow } from './eventWindows';
 
 export type ApplicantActionKind = 'decision' | 'withdraw' | 'allocate';
@@ -64,6 +64,8 @@ export function buildApplicantActions(
         .forEach((activity) => {
           const override = findActivityOverride(occurrence, activity.activityId);
           if (!getEffectiveActivityEnabled(activity, override)) return;
+          // Completed by paying: staff use Record offline payment instead.
+          if (isPaymentActivity(activity)) return;
           if (!isWithinWindow(today, activityWindow(occurrence, activity, override))) return;
 
           const base = {

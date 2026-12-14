@@ -50,6 +50,12 @@ import {
   pickActiveOccurrence,
   targetsFor,
 } from '../../utils/applicantActions';
+import {
+  activityNames,
+  applicantPaymentLines,
+  paymentLineDescription,
+  paymentLineStatus,
+} from '../../utils/applicantPayments';
 import { APPLICANT_STATUS_LABELS, APPLICANT_STATUSES } from '../../utils/applicantStatus';
 import { isApplicantEvent } from '../../utils/eventEffects';
 import { getUtcToday } from '../../utils/eventWindows';
@@ -66,6 +72,9 @@ import ApplicantDetailPanel, {
 import ScreenHeader from '../../components/common/ScreenHeader';
 import StatusBanner from '../../components/events/StatusBanner';
 import OfflinePaymentDialog from '../../components/payments/OfflinePaymentDialog';
+import ToneBadge from '../../components/payments/ToneBadge';
+import { useApplicantOrders } from '../../components/payments/useApplicantOrders';
+import { useOpenPaymentOrder } from '../../components/payments/useOpenPaymentOrder';
 
 const TAG = 'ApplicantsScreen';
 
@@ -207,6 +216,27 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
   const allSelected = rows.length > 0 && selectedRows.length === rows.length;
   const detail = detailId ? applicants.find((item) => item.preRegistrationId === detailId) ?? null : null;
 
+  const { orders, failed: ordersFailed } = useApplicantOrders(tourId, events, payments.view && !isOffline);
+  const openOrder = useOpenPaymentOrder();
+  const priceNames = useMemo(() => activityNames(events), [events]);
+  const paymentLines = useMemo(
+    () => new Map(payments.view ? applicants.map((item) => [
+      item.preRegistrationId,
+      applicantPaymentLines(
+        orders ? orders.get(item.preRegistrationId) ?? [] : null,
+        applicantPayables(contexts, item),
+        priceNames,
+      ),
+    ]) : []),
+    [payments.view, applicants, orders, contexts, priceNames],
+  );
+  const showPayments = [...paymentLines.values()].some((lines) => lines.length > 0);
+  // The panel closes first, or it would stay over the order.
+  const viewOrder = openOrder ? (orderId: string) => {
+    setDetailId(null);
+    openOrder(orderId);
+  } : undefined;
+
   const toggleSelected = (id: string) => {
     setSelected((current) => {
       const next = new Set(current);
@@ -244,6 +274,25 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
     ? <MaterialIcons accessibilityLabel="No personal code" name="warning-amber" size={18} color={COLORS.warning} />
     : null);
 
+  /** Status badges of the fee and add-ons; a badge with an order opens it. */
+  const paymentBadges = (item: Applicant) => (paymentLines.get(item.preRegistrationId) ?? []).map((line) => {
+    const status = paymentLineStatus(line, orders !== null);
+    if (!status) return null;
+    const { order } = line;
+    const badge = <ToneBadge label={`${line.name}: ${status.label}`} tone={status.tone} />;
+    return order && viewOrder ? (
+      <TouchableOpacity
+        accessibilityLabel={`${paymentLineDescription(line, status.label)}. View order`}
+        accessibilityRole="link"
+        hitSlop={6}
+        key={line.key}
+        onPress={() => viewOrder(order.orderId)}
+      >
+        {badge}
+      </TouchableOpacity>
+    ) : <View key={line.key}>{badge}</View>;
+  });
+
   const renderRow = ({ item }: { item: Applicant }) => {
     const inputs = describeInputs(item, events).map((line) => line.value).join('; ');
     const checkbox = renderCheckbox(
@@ -269,6 +318,7 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
               <Text style={[styles.cell, styles.colDate]}>{item.statusUpdatedAt?.slice(0, 10) ?? '—'}</Text>
               <View style={styles.colWide}><ParticipantRefList applicant={item} names={names} /></View>
               <Text numberOfLines={2} style={[styles.cell, styles.colWide]}>{inputs || '—'}</Text>
+              {showPayments ? <View style={[styles.colWide, styles.badges]}>{paymentBadges(item)}</View> : null}
               <Text style={[styles.cell, styles.colId]}>{item.riderId ?? '—'}</Text>
               <View style={styles.colWarning}>{codeWarning(item)}</View>
             </>
@@ -284,6 +334,7 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
                 <ApplicantStatusPill status={item.status} />
                 {item.riderId ? <Text style={styles.cell}>{item.riderId}</Text> : null}
               </View>
+              {showPayments ? <View style={styles.badges}>{paymentBadges(item)}</View> : null}
             </>
           )}
         </TouchableOpacity>
@@ -379,6 +430,7 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
               <Text style={[styles.headerCell, styles.colDate]}>Last change</Text>
               <Text style={[styles.headerCell, styles.colWide]}>Roommate</Text>
               <Text style={[styles.headerCell, styles.colWide]}>Add-ons</Text>
+              {showPayments ? <Text style={[styles.headerCell, styles.colWide]}>Payments</Text> : null}
               <Text style={[styles.headerCell, styles.colId]}>Rider ID</Text>
               <View style={styles.colWarning} />
             </View>
@@ -428,8 +480,11 @@ export default function ApplicantsScreen({ navigation, notificationTourId }: Pro
           isDesktop={isDesktop}
           onAction={(action) => setRequest({ action, targets: [detail] })}
           onClose={() => setDetailId(null)}
-          payables={canRecordPayment ? applicantPayables(contexts, detail) : []}
-          onRecordPayment={setPayment}
+          payments={paymentLines.get(detail.preRegistrationId)}
+          paymentStatusKnown={orders !== null}
+          paymentStatusFailed={ordersFailed}
+          onRecordPayment={canRecordPayment ? setPayment : undefined}
+          onViewOrder={viewOrder}
         >
           {payment ? (
             <OfflinePaymentDialog
@@ -521,6 +576,7 @@ const styles = StyleSheet.create({
   rowBody: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 8, minWidth: 0, paddingVertical: 8 },
   cardBody: { flex: 1, gap: 4, minWidth: 0, paddingVertical: 10 },
   cardHeader: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   flex: { flex: 1, minWidth: 0 },
   cell: { color: COLORS.textPrimary, fontSize: 13 },
   headerCell: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '700', paddingVertical: 8 },

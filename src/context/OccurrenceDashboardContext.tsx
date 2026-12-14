@@ -24,6 +24,7 @@ import {
   getEvent,
   getOccurrence,
 } from '../services/api/eventsApi';
+import { useRecordPaymentStatuses } from '../components/payments/useRecordPaymentStatuses';
 import { getEventById, getOccurrenceById } from '../services/database/eventStore';
 import { getEventRecordsByOccurrence, LocalEventActivityRecord } from '../services/database/eventRecordStore';
 import {
@@ -39,6 +40,7 @@ import {
   ReconciliationResponse,
 } from '../types/api';
 import { EventDefinition, EventOccurrence, OccurrenceStatus, Permission } from '../types/models';
+import type { PaymentDisplayStatus } from '../types/payments';
 import {
   applyLocalQueued,
   DashboardActivity,
@@ -70,6 +72,8 @@ export interface OccurrenceDashboardContextValue {
   /** riderId → activityId → status, including the QUEUED overlay */
   riderStatuses: RiderStatusMap;
   localRecords: LocalEventActivityRecord[];
+  /** Current status of the payment records' orders, by order ID */
+  paymentStatuses: ReadonlyMap<string, PaymentDisplayStatus>;
   reconciliation: ReconciliationResponse | null;
   reconciliationError: EventApiError | null;
   staleAt: string | null;
@@ -119,6 +123,7 @@ export function OccurrenceDashboardProvider({ tourId, eventId, occurrenceId, chi
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [rawActivityFilter, setActivityFilter] = useState<string | null>(null);
   const [isSorted, setIsSorted] = useState(false);
+  const [refreshCount, setRefreshCount] = useState(0);
 
   const requestId = useRef(0);
   const pollingRef = useRef(false);
@@ -204,7 +209,10 @@ export function OccurrenceDashboardProvider({ tourId, eventId, occurrenceId, chi
     }
     const current = requestId.current + 1;
     requestId.current = current;
-    if (refreshing) setIsRefreshing(true);
+    if (refreshing) {
+      setIsRefreshing(true);
+      setRefreshCount((count) => count + 1);
+    }
     setBanner(null);
     try {
       if (!canViewDashboard) {
@@ -331,6 +339,13 @@ export function OccurrenceDashboardProvider({ tourId, eventId, occurrenceId, chi
     return applyLocalQueued(base, localRecords);
   }, [dashboard, activities, localRecords]);
 
+  const paymentStatuses = useRecordPaymentStatuses({
+    tourId,
+    eventId,
+    orderIds: (dashboard?.records ?? []).flatMap((record) => record.paymentOrderId ?? []),
+    refreshCount,
+  });
+
   const activityFilter = rawActivityFilter && activities.some((a) => a.activityId === rawActivityFilter)
     ? rawActivityFilter
     : null;
@@ -348,6 +363,7 @@ export function OccurrenceDashboardProvider({ tourId, eventId, occurrenceId, chi
     activities,
     riderStatuses,
     localRecords,
+    paymentStatuses,
     reconciliation,
     reconciliationError,
     staleAt,
@@ -364,7 +380,7 @@ export function OccurrenceDashboardProvider({ tourId, eventId, occurrenceId, chi
     toggleSort,
   }), [
     tourId, eventId, occurrenceId, canViewDashboard, dashboard, event, occurrence, summary, activities,
-    riderStatuses, localRecords, reconciliation, reconciliationError, staleAt, unavailable, notFound,
+    riderStatuses, localRecords, paymentStatuses, reconciliation, reconciliationError, staleAt, unavailable, notFound,
     banner, isLoading, isRefreshing, reload, refreshProgressSoon, activityFilter, isSorted, toggleSort,
   ]);
 

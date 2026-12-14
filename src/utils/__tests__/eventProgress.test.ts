@@ -13,9 +13,13 @@ import {
   getDashboardActivities,
   getOverallTotals,
   isDoneStatus,
+  isPaymentRecord,
   LocalRecordLike,
+  paymentsByOccurrence,
   ProgressRow,
+  recordLabel,
   RiderStatusMap,
+  savedRiderStatuses,
   sortCancelled,
   sortRidersDefault,
   sortRidersForActivity,
@@ -248,10 +252,72 @@ describe('buildLogEntries', () => {
     expect(buildLogEntries([], [], null)).toEqual([]);
   });
 
+  it('keeps the payment order of server records', () => {
+    const server = [record('R1', 'A1', '2026-01-01T10:00:00Z', { paymentOrderId: 'ord_1' })];
+    const entries = buildLogEntries(server, [local('L1', { riderId: 'R2' })], null);
+
+    expect(entries.map((entry) => entry.paymentOrderId)).toEqual([null, 'ord_1']);
+  });
+
   it('sorts cancelled records newest cancellation first', () => {
     const a = record('R1', 'A1', '2026-01-01T10:00:00Z', { cancelledAt: '2026-01-02T00:00:00Z' });
     const b = record('R2', 'A1', '2026-01-01T09:00:00Z', { cancelledAt: '2026-01-03T00:00:00Z' });
     expect(sortCancelled([a, b])).toEqual([b, a]);
+  });
+});
+
+describe('savedRiderStatuses', () => {
+  const dashboard = (records: EventActivityRecord[]) => ({
+    // The saved row predates the records: a progress refresh does not update it.
+    riders: [{ riderId: 'R1', activities: [{ activityId: 'A1', status: 'PENDING' as const }] }],
+    records,
+    summary: { activities: [{ activityId: 'A1' }, { activityId: 'A2' }] } as EventDashboardSummary,
+  });
+
+  it('follows the saved records rather than the saved rider row', () => {
+    const records = [record('R1', 'A1', '2026-01-01T10:00:00Z'), record('R2', 'A2', '2026-01-01T11:00:00Z')];
+
+    expect(savedRiderStatuses(dashboard(records), 'R1')).toEqual({ A1: 'COMPLETED', A2: 'PENDING' });
+    expect(savedRiderStatuses(dashboard([]), 'R1')).toEqual({ A1: 'PENDING', A2: 'PENDING' });
+  });
+
+  it('knows a participant from their records, and nothing of a stranger', () => {
+    const records = [record('R3', 'A2', '2026-01-01T10:00:00Z', { isFlagged: true })];
+
+    expect(savedRiderStatuses(dashboard(records), 'R3')).toEqual({ A1: 'PENDING', A2: 'FLAGGED' });
+    expect(savedRiderStatuses(dashboard(records), 'R9')).toBeNull();
+  });
+});
+
+describe('payment records', () => {
+  const entry = { isFlagged: false, outcome: ActivityOutcome.COMPLETED, paymentOrderId: null };
+
+  it('treats online and offline payments as paid, so they cannot be cancelled', () => {
+    expect(isPaymentRecord({ method: 'PAYMENT' })).toBe(true);
+    expect(isPaymentRecord({ method: 'MANUAL', paymentOrderId: 'ord_1' })).toBe(true);
+    expect(isPaymentRecord({ method: 'MANUAL', paymentOrderId: null })).toBe(false);
+    expect(isPaymentRecord({ method: 'QR_SCAN' })).toBe(false);
+  });
+
+  it('groups payment records and their orders by occurrence', () => {
+    const paid = paymentsByOccurrence([
+      { occurrenceId: 'O1', activityId: 'A1', method: 'PAYMENT', paymentOrderId: 'ord_1' },
+      { occurrenceId: 'O1', activityId: 'A2', method: 'QR_SCAN' },
+      { occurrenceId: 'O2', activityId: 'A1', method: 'MANUAL', paymentOrderId: 'ord_2' },
+    ]);
+
+    expect([...paid.keys()]).toEqual(['O1', 'O2']);
+    expect([...paid.get('O1')!]).toEqual([['A1', 'ord_1']]);
+    expect(paid.get('O2')?.get('A1')).toBe('ord_2');
+  });
+
+  it('labels records, with Paid for both payment methods', () => {
+    expect(recordLabel({ ...entry, method: 'PAYMENT' })).toBe('Paid');
+    expect(recordLabel({ ...entry, method: 'MANUAL', paymentOrderId: 'ord_1' })).toBe('Paid');
+    expect(recordLabel({ ...entry, method: 'MANUAL' })).toBe('Completed');
+    expect(recordLabel({ ...entry, method: 'SELF_SERVICE' })).toBe('Self');
+    expect(recordLabel({ ...entry, method: 'PAYMENT', isFlagged: true })).toBe('Flagged');
+    expect(recordLabel({ ...entry, method: 'SELF_SERVICE', outcome: ActivityOutcome.OPTED_OUT })).toBe('Opted out');
   });
 });
 

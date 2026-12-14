@@ -151,6 +151,32 @@ export function statusTone(status: PaymentDisplayStatus): PaymentTone {
   return STATUS_TONES[status] ?? 'neutral';
 }
 
+export function paymentBadge(status: PaymentDisplayStatus): { label: string; tone: PaymentTone } {
+  return { label: labelFor(ORDER_STATUS_LABELS, status), tone: statusTone(status) };
+}
+
+/**
+ * The status shown for a participant. Returning a duplicate payment makes the
+ * order partly refunded although the price is still covered: that is Paid.
+ */
+export function participantPaymentStatus(
+  order: Pick<PaymentOrder, 'displayStatus' | 'amountPaise' | 'paidPaise' | 'refundedPaise'>,
+): PaymentDisplayStatus {
+  const covered = order.paidPaise - order.refundedPaise >= order.amountPaise;
+  return order.displayStatus === 'PARTLY_REFUNDED' && covered ? 'PAID' : order.displayStatus;
+}
+
+/**
+ * The status of a payment record. The record shows the activity was paid for, so
+ * only money taken back changes it; an order read before the payment does not.
+ */
+export function recordPaymentStatus(
+  order: Parameters<typeof participantPaymentStatus>[0],
+): PaymentDisplayStatus {
+  const status = participantPaymentStatus(order);
+  return status === 'PARTLY_REFUNDED' || status === 'REFUNDED' || status === 'REVERSED' ? status : 'PAID';
+}
+
 /** Device-local "YYYY-MM-DD HH:mm" of an ISO time. */
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';

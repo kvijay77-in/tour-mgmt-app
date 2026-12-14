@@ -88,9 +88,18 @@ Use this when somebody pays you directly. It works even while online payments ar
 2. Choose **Record offline payment**, pick **Cash** or **Bank transfer**, and enter the receipt number or UTR and the date paid. The date cannot be after today's date in UTC, so shortly after midnight in India use the previous day.
 3. Check the amount, which cannot be changed, and choose **Record**. This completes the activity as an online payment would.
 
-Staff cannot complete a paid activity any other way. If it was already paid, the app says so and records nothing.
+Staff cannot complete a paid activity any other way: it is not offered as an applicant action or for scanning. If it was already paid, the app says so and records nothing.
 
 > 📸 **Screenshot:** Record offline payment
+
+### See who has paid
+
+- **Applicants:** the list and each applicant show the status of the tour fee and add-ons, such as **Paid**, **Not paid** or **Refunded**. Tap a status, or **View order**, to open the payment.
+- **Events:** a paid activity shows **Paid** in the rider card, in rider progress and in the **Activity Log**. Use **View order** to open the payment. A payment record cannot be cancelled; refund the order if the money must be returned.
+- **Refunds:** after money is returned, the status reads **Partly refunded**, **Refunded** or **Reversed**. If only an extra, duplicate payment was returned, it stays **Paid**. Pull down or tap refresh for the latest. Without a connection, and for Pit Stop users, Hotel Staff and Guests, event screens show **Paid**.
+- **Scan:** activities that riders pay for are not listed. The screen names them; use **Record offline payment** if someone pays you directly.
+
+Payment notifications, such as a failed refund or a processed bank statement, open the order, exception list or upload.
 
 ### Request payments and send reminders
 
@@ -139,7 +148,7 @@ Under **People**, use **Onboard user** to invite staff, **Enable / Disable user*
 
 ## Super User
 
-Where payments are set up and switched on, **Payments dashboard** lets you follow them: totals, orders, order details and CSV export, as described under **Follow payments**, and **Payment exceptions** lets you view cases. You cannot refund, resolve exceptions, cancel requests or change payment settings.
+Where payments are set up and switched on, **Payments dashboard** lets you follow them: totals, orders, order details and CSV export, as described under **Follow payments**, and **Payment exceptions** lets you view cases. **Applicants** and **Events** show who has paid, as described under **See who has paid**. You cannot record offline payments, refund, resolve exceptions, cancel requests or change payment settings.
 
 Use **Ride Day** for progress and permitted check-ins, and **Define / Update tour** to review tour information without changing it. In **Events**, manage occurrences and scan activities; use **Applicants** to review applications, record tour fees and allocate Rider IDs; use **Hotel definitions** for the tour's hotels and **Hotels** for room allocations. You may record **Rider exit**. You cannot edit ride definitions or status, event definitions, user assignments, artifacts or outgoing notification rules and announcements; ask an Administrator for those changes.
 

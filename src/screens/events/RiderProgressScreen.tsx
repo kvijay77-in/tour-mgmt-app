@@ -42,15 +42,19 @@ import { DashboardActivityStatus } from '../../types/api';
 import { ActivityOutcome, EventDefinition, EventOccurrence, OccurrenceStatus } from '../../types/models';
 import { AppStackParamList } from '../../types/navigation';
 import { ActivityStep, buildActivitySteps } from '../../utils/eventActivity';
+import { paymentsByOccurrence, savedRiderStatuses } from '../../utils/eventProgress';
 import { logger } from '../../utils/logger';
 import { formatPaise } from '../../utils/money';
 import { activityPrice, canRecordRiderPayment, OfflinePaymentTarget } from '../../utils/offlinePayment';
+import { paymentBadge } from '../../utils/paymentPresentation';
 import ActivityStepper from '../../components/events/ActivityStepper';
 import ScreenHeader from '../../components/common/ScreenHeader';
 import OccurrenceStatusBadge from '../../components/events/OccurrenceStatusBadge';
 import OfflineBanner from '../../components/common/OfflineBanner';
 import StatusBanner from '../../components/events/StatusBanner';
 import OfflinePaymentDialog from '../../components/payments/OfflinePaymentDialog';
+import { useOpenPaymentOrder } from '../../components/payments/useOpenPaymentOrder';
+import { useRecordPaymentStatuses } from '../../components/payments/useRecordPaymentStatuses';
 
 const TAG = 'RiderProgressScreen';
 
@@ -72,7 +76,7 @@ interface ProgressSection {
   seq: number;
   status: OccurrenceStatus | null;
   event: EventDefinition | null;
-  steps: Array<ActivityStep & { isSelf?: boolean }> | null;
+  steps: Array<ActivityStep & { isSelf?: boolean; paid?: boolean; paymentOrderId?: string }> | null;
 }
 
 interface ProgressInputs {
@@ -80,6 +84,8 @@ interface ProgressInputs {
   occurrences: EventOccurrence[];
   statusByOccurrence: Map<string, StatusMap>;
   selfServiceByOccurrence: Map<string, Set<string>>;
+  /** Payment records: activityId → order ID, when known */
+  paymentsByOccurrence: Map<string, Map<string, string | undefined>>;
   localRecords: LocalEventActivityRecord[];
   focusOccurrenceId?: string;
   eventFilter?: string;
@@ -145,6 +151,8 @@ function buildSections(inputs: ProgressInputs): ProgressSection[] {
           ).map((step) => ({
             ...step,
             isSelf: selfServiceByOccurrence.get(occurrenceId)?.has(step.activityId) ?? false,
+            paid: inputs.paymentsByOccurrence.get(occurrenceId)?.has(step.activityId) ?? false,
+            paymentOrderId: inputs.paymentsByOccurrence.get(occurrenceId)?.get(step.activityId),
           }))
           : null,
       };
@@ -171,10 +179,12 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
   const [banner, setBanner] = useState<Banner | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshCount, setRefreshCount] = useState(0);
   const requestId = useRef(0);
   const [payment, setPayment] = useState<OfflinePaymentTarget | null>(null);
   const { access: payments } = usePaymentsConfig();
   const canRecordPayment = payments.manage && !isOffline;
+  const openOrder = useOpenPaymentOrder();
 
   const loadOffline = useCallback(async (): Promise<ProgressInputs> => {
     const [events, occurrences, localRecords, stored] = await Promise.all([
@@ -184,15 +194,14 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
       tourId && occurrenceId ? readOccurrenceSnapshot(tourId, occurrenceId) : Promise.resolve(null),
     ]);
     const statusByOccurrence = new Map<string, StatusMap>();
-    const snapshotOccurrence = stored?.snapshot.dashboard?.occurrence;
-    const riderRow = stored?.snapshot.dashboard?.riders.find((rider) => rider.riderId === riderId);
-    if (occurrenceId && riderRow) {
-      statusByOccurrence.set(
-        occurrenceId,
-        Object.fromEntries(riderRow.activities.map((activity) => [activity.activityId, activity.status])),
-      );
-    }
-    const snapshotEvent = stored?.snapshot.dashboard?.event;
+    const dashboard = stored?.snapshot.dashboard;
+    const snapshotOccurrence = dashboard?.occurrence;
+    const savedStatuses = dashboard ? savedRiderStatuses(dashboard, riderId) : null;
+    if (occurrenceId && savedStatuses) statusByOccurrence.set(occurrenceId, savedStatuses);
+    const snapshotEvent = dashboard?.event;
+    const paidByOccurrence = paymentsByOccurrence(
+      (dashboard?.records ?? []).filter((record) => record.riderId === riderId),
+    );
     return {
       events: snapshotEvent && !events.some((event) => event.eventId === snapshotEvent.eventId)
         ? [...events, snapshotEvent]
@@ -202,6 +211,7 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
         : occurrences,
       statusByOccurrence,
       selfServiceByOccurrence: new Map(),
+      paymentsByOccurrence: paidByOccurrence,
       localRecords,
       focusOccurrenceId: occurrenceId,
       eventFilter: eventId,
@@ -216,7 +226,10 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
     }
     const current = requestId.current + 1;
     requestId.current = current;
-    if (refreshing) setIsRefreshing(true);
+    if (refreshing) {
+      setIsRefreshing(true);
+      setRefreshCount((count) => count + 1);
+    }
     setBanner(null);
     try {
       if (isOffline) {
@@ -276,6 +289,7 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
         occurrences,
         statusByOccurrence,
         selfServiceByOccurrence,
+        paymentsByOccurrence: paymentsByOccurrence(progressOutcome.data),
         localRecords,
         focusOccurrenceId: occurrenceId,
         eventFilter: eventId,
@@ -301,10 +315,24 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
   }, [isFocused, load, cacheVersion, pendingCount]);
 
   const riderName = getRiderDisplayName(riderId).name;
+  const paymentStatuses = useRecordPaymentStatuses({
+    tourId,
+    participantId: riderId,
+    orderIds: sections.flatMap((section) => (section.steps ?? []).flatMap((step) => step.paymentOrderId ?? [])),
+    refreshCount,
+  });
 
-  /** The section's steps, with a button on those whose payment can be recorded. */
+  /** The section's steps, with their payment status and a button to the order or to record a payment. */
   const stepsOf = ({ event, eventId: sectionEventId, occurrenceId: sectionOccurrenceId, status, steps }: ProgressSection) => (
     (steps ?? []).map((step) => {
+      const { paymentOrderId } = step;
+      if (step.paid) {
+        const status = paymentOrderId ? paymentStatuses.get(paymentOrderId) : undefined;
+        const action = paymentOrderId && openOrder
+          ? { label: 'View order', onPress: () => openOrder(paymentOrderId) }
+          : undefined;
+        return { ...step, payment: paymentBadge(status ?? 'PAID'), action };
+      }
       if (!canRecordPayment || !event || !status
         || !canRecordRiderPayment(event, { status }, step.activityId, step.status)) return step;
       const amountPaise = activityPrice(event.activities.find((activity) => activity.activityId === step.activityId))!;

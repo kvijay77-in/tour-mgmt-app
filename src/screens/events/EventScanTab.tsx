@@ -87,6 +87,7 @@ import {
   getEffectiveAllowedTypeCodes,
   isActivityAvailableToUser,
 } from '../../utils/eventActivity';
+import { isPaymentActivity } from '../../utils/eventEffects';
 import { readOnlyTourMessage } from '../../services/api/tourWriteGuard';
 import { logger } from '../../utils/logger';
 import { hasPermission } from '../../utils/permissions';
@@ -218,13 +219,21 @@ export default function EventScanTab() {
 
   const isFilteredRole = Boolean(role && role !== UserRole.ADMINISTRATOR && role !== UserRole.SUPER_USER);
 
-  const availableActivities = useMemo<EventActivity[]>(() => {
+  const enabledActivities = useMemo<EventActivity[]>(() => {
     if (!event || !occurrence) return [];
     return [...event.activities]
       .sort((a, b) => a.sequenceNo - b.sequenceNo)
-      .filter((activity) => getEffectiveActivityEnabled(activity, findActivityOverride(occurrence, activity.activityId)))
+      .filter((activity) => getEffectiveActivityEnabled(activity, findActivityOverride(occurrence, activity.activityId)));
+  }, [event, occurrence]);
+
+  // Payment activities are never scanned, so none is queued that the server would reject.
+  const availableActivities = useMemo<EventActivity[]>(() => {
+    if (!event || !occurrence) return [];
+    return enabledActivities
+      .filter((activity) => !isPaymentActivity(activity))
       .filter((activity) => isActivityAvailableToUser(role, myAssignment ?? null, event, occurrence, activity));
-  }, [event, occurrence, role, myAssignment]);
+  }, [enabledActivities, event, occurrence, role, myAssignment]);
+  const paidNames = enabledActivities.filter(isPaymentActivity).map((item) => item.name).join(', ');
 
   useEffect(() => {
     if (availableActivities.length === 1) {
@@ -609,8 +618,12 @@ export default function EventScanTab() {
         contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
         keyboardShouldPersistTaps="handled"
       >
+        {paidNames ? (
+          <StatusBanner kind="info" message={fill(EVENT_SCAN_MESSAGES.PAYMENT_ACTIVITIES, { activities: paidNames })} />
+        ) : null}
         {availableActivities.length === 0 ? (
-          <StatusBanner
+          // With only paid activities enabled, the message above says it all.
+          paidNames && enabledActivities.every(isPaymentActivity) ? null : <StatusBanner
             kind="info"
             message={isFilteredRole ? EVENT_SCAN_MESSAGES.NO_ACTIVITIES_ASSIGNED : EVENT_SCAN_MESSAGES.NO_ACTIVITIES_ENABLED}
           />

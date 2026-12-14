@@ -46,6 +46,7 @@ import ActivityZoomNode from '../../components/events/ActivityZoomNode';
 import EventRiderCardModal from '../../components/events/EventRiderCardModal';
 import StatusBanner from '../../components/events/StatusBanner';
 import OfflinePaymentDialog from '../../components/payments/OfflinePaymentDialog';
+import { useOpenPaymentOrder } from '../../components/payments/useOpenPaymentOrder';
 
 interface RiderRowProps {
   riderId: string;
@@ -103,6 +104,7 @@ export default function EventProgressTab() {
     riderStatuses,
     reconciliation,
     reconciliationError,
+    paymentStatuses,
     isRefreshing,
     reload,
     activityFilter,
@@ -116,6 +118,12 @@ export default function EventProgressTab() {
   const { isOffline } = useOffline();
   const { access: payments } = usePaymentsConfig();
   const canRecordPayment = payments.manage && !isOffline;
+  const openOrder = useOpenPaymentOrder();
+  // The card closes first, or it would stay over the order.
+  const viewOrder = useMemo(() => (openOrder ? (orderId: string) => {
+    setSelectedRiderId(null);
+    openOrder(orderId);
+  } : undefined), [openOrder]);
 
   const activityIds = useMemo(() => activities.map((activity) => activity.activityId), [activities]);
   const zoomActivity = activities.find((activity) => activity.activityId === activityFilter) ?? null;
@@ -280,6 +288,8 @@ export default function EventProgressTab() {
         statuses={selectedRiderId ? riderStatuses.get(selectedRiderId) : undefined}
         visible={Boolean(selectedRider)}
         onRecordPayment={canRecordPayment ? setPayingActivityId : undefined}
+        onViewOrder={viewOrder}
+        paymentStatuses={paymentStatuses}
       >
         {tour && selectedRider && payingActivity && payingPrice !== null ? (
           <OfflinePaymentDialog

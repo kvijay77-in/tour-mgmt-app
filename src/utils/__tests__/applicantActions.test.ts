@@ -94,6 +94,17 @@ describe('buildApplicantActions', () => {
     expect(build('2026-02-03', true, off).map((action) => action.kind)).toEqual(['allocate']);
   });
 
+  it('does not offer a payment activity as a plain record', () => {
+    const payment = { enabled: true, amountPaise: 100_000, description: 'Fee' };
+    const event = {
+      ...EVENT,
+      activities: EVENT.activities.map((item) => (item.activityId === 'ACT-002' ? { ...item, payment } : item)),
+    };
+    const actions = buildApplicantActions([{ event, occurrence: OCCURRENCE }], '2026-02-03', true);
+
+    expect(actions.map((action) => action.label)).toEqual(['Accept', 'Wait-list']);
+  });
+
   it('offers nothing without permission or an active occurrence', () => {
     expect(build('2026-02-03', false)).toEqual([]);
     expect(build('2026-02-03', true, { ...OCCURRENCE, status: OccurrenceStatus.PLANNED })).toEqual([]);

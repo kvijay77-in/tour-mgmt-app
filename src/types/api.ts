@@ -466,6 +466,9 @@ export interface RiderEventProgressResponse {
     activityId: string;
     status: DashboardActivityStatus;
     method?: EventRecordMethod;
+    /** Payment records only */
+    paymentOrderId?: string;
+    lateCompletion?: boolean;
   }>;
 }
 
@@ -585,6 +588,8 @@ export type NotificationCategory = 'ANNOUNCEMENT' | 'ALERT' | 'PERSONAL' | 'SYST
 export interface NotificationTarget {
   screen: string;
   paramKeys?: string[];
+  /** Text values of the listed keys; every one is optional */
+  params?: Record<string, string>;
 }
 
 export interface NotificationItem {

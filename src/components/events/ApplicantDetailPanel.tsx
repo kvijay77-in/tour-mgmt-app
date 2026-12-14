@@ -12,10 +12,12 @@ import { useNameDirectory } from '../../context/NameDirectoryContext';
 import { getApplicant } from '../../services/api/applicantsApi';
 import type { Applicant, ApplicantStatusHistoryEntry } from '../../types/models';
 import type { ApplicantAction, ApplicantInputLine } from '../../utils/applicantActions';
+import { ApplicantPaymentLine, paymentLineStatus } from '../../utils/applicantPayments';
 import { APPLICANT_STATUS_COLORS, applicantStatusLabel } from '../../utils/applicantStatus';
 import { logger } from '../../utils/logger';
 import { formatPaise } from '../../utils/money';
 import type { ApplicantPayable } from '../../utils/offlinePayment';
+import ToneBadge from '../payments/ToneBadge';
 
 const TAG = 'ApplicantDetailPanel';
 
@@ -55,9 +57,13 @@ interface Props {
   isDesktop: boolean;
   onAction: (action: ApplicantAction) => void;
   onClose: () => void;
-  /** Fee and add-ons an offline payment can be recorded for */
-  payables?: readonly ApplicantPayable[];
+  /** Fee and add-ons with their payment status */
+  payments?: readonly ApplicantPaymentLine[];
+  /** False while the payment status is not known */
+  paymentStatusKnown?: boolean;
+  paymentStatusFailed?: boolean;
   onRecordPayment?: (payable: ApplicantPayable) => void;
+  onViewOrder?: (orderId: string) => void;
   /** Dialogs opened from the panel, rendered inside it */
   children?: React.ReactNode;
 }
@@ -71,8 +77,11 @@ export default function ApplicantDetailPanel({
   isDesktop,
   onAction,
   onClose,
-  payables = [],
+  payments = [],
+  paymentStatusKnown = false,
+  paymentStatusFailed = false,
   onRecordPayment,
+  onViewOrder,
   children,
 }: Props) {
   const insets = useSafeAreaInsets();
@@ -135,25 +144,43 @@ export default function ApplicantDetailPanel({
           </View>
         ) : null}
 
-        {payables.length > 0 && onRecordPayment ? (
+        {payments.length > 0 || paymentStatusFailed ? (
           <View style={styles.field}>
             <Text style={styles.sectionTitle}>Payments</Text>
-            {payables.map((payable) => (
-              <View key={`${payable.eventId}|${payable.activityId}`} style={styles.payableRow}>
-                <View style={styles.flex}>
-                  <Text style={styles.value}>{payable.name}</Text>
-                  <Text style={styles.meta}>{formatPaise(payable.amountPaise)}</Text>
+            {paymentStatusFailed ? <Text style={styles.meta}>Payment status is not available.</Text> : null}
+            {payments.map((line) => {
+              const status = paymentLineStatus(line, paymentStatusKnown);
+              const { order, payable } = line;
+              return (
+                <View key={line.key} style={styles.payableRow}>
+                  <View style={styles.flex}>
+                    <Text style={styles.value}>{line.name}</Text>
+                    <Text style={styles.meta}>{formatPaise(line.amountPaise)}</Text>
+                  </View>
+                  {status ? <ToneBadge label={status.label} tone={status.tone} /> : null}
+                  {order && onViewOrder ? (
+                    <TouchableOpacity
+                      accessibilityLabel={`View payment order for ${line.name}`}
+                      accessibilityRole="link"
+                      onPress={() => onViewOrder(order.orderId)}
+                      style={styles.actionButton}
+                    >
+                      <Text style={styles.actionText}>View order</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {payable && onRecordPayment ? (
+                    <TouchableOpacity
+                      accessibilityLabel={`Record offline payment for ${line.name}`}
+                      accessibilityRole="button"
+                      onPress={() => onRecordPayment(payable)}
+                      style={styles.actionButton}
+                    >
+                      <Text style={styles.actionText}>Record offline payment</Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
-                <TouchableOpacity
-                  accessibilityLabel={`Record offline payment for ${payable.name}`}
-                  accessibilityRole="button"
-                  onPress={() => onRecordPayment(payable)}
-                  style={styles.actionButton}
-                >
-                  <Text style={styles.actionText}>Record offline payment</Text>
-                </TouchableOpacity>
-              </View>
-            ))}
+              );
+            })}
           </View>
         ) : null}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import type { PaymentOrder, PaymentOrderDetail } from '../../types/payments';
+import type { PaymentDisplayStatus, PaymentOrder, PaymentOrderDetail } from '../../types/payments';
 import {
   actorLabel,
   buildOrderFilters,
@@ -16,6 +16,8 @@ import {
   ordersExportFileName,
   statusTone,
   SummaryActivity,
+  participantPaymentStatus,
+  recordPaymentStatus,
 } from '../paymentPresentation';
 
 const noStaff = () => null;
@@ -158,5 +160,30 @@ describe('groupByEvent', () => {
 
   it('is empty without payments', () => {
     expect(groupByEvent([], new Map())).toEqual([]);
+  });
+});
+
+describe('payment status of a participant', () => {
+  const order = (displayStatus: PaymentDisplayStatus, paidPaise: number, refundedPaise: number) => ({
+    displayStatus,
+    amountPaise: 1000,
+    paidPaise,
+    refundedPaise,
+  });
+
+  it('shows Paid when a refunded duplicate leaves the price covered', () => {
+    expect(participantPaymentStatus(order('PARTLY_REFUNDED', 2000, 1000))).toBe('PAID');
+    expect(participantPaymentStatus(order('PARTLY_REFUNDED', 1000, 100))).toBe('PARTLY_REFUNDED');
+    expect(participantPaymentStatus(order('REFUNDED', 1000, 1000))).toBe('REFUNDED');
+    expect(participantPaymentStatus(order('OPEN', 0, 0))).toBe('OPEN');
+  });
+
+  it('keeps a payment record Paid unless money was taken back', () => {
+    expect(recordPaymentStatus(order('PAID', 1000, 0))).toBe('PAID');
+    // Read before the payment reached the order.
+    expect(recordPaymentStatus(order('OPEN', 0, 0))).toBe('PAID');
+    expect(recordPaymentStatus(order('PARTLY_REFUNDED', 1000, 100))).toBe('PARTLY_REFUNDED');
+    expect(recordPaymentStatus(order('REFUNDED', 1000, 1000))).toBe('REFUNDED');
+    expect(recordPaymentStatus(order('REVERSED', 0, 0))).toBe('REVERSED');
   });
 });

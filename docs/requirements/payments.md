@@ -74,6 +74,8 @@ Organizers configure what riders pay for, follow payments, record offline paymen
 ## Existing screens
 
 - **Applicants** and the event dashboards show a **Paid** badge and the payment status per participant, linking to the order.
+- Users who can view payments see the current status, including **Partly refunded**, **Refunded** and **Reversed**. A participant whose payments less refunds still cover the price shows as **Paid**, for example after a duplicate payment is returned.
+- Others, and anyone offline, see **Paid** on the event dashboards, meaning the activity was completed by payment.
 - Activity records created by a payment show the `PAYMENT` method, and have no Cancel action. Staff cannot use **Record** or scan for a payment activity; they are directed to **Record offline payment**.
 
 ## Notifications

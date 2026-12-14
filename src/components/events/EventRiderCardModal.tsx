@@ -21,8 +21,16 @@ import { useNameDirectory } from '../../context/NameDirectoryContext';
 import { DashboardActivityStatus, EventDashboardRider } from '../../types/api';
 import { EventActivityRecord, EventDefinition, EventOccurrence, EventRecordMethod } from '../../types/models';
 import { buildActivitySteps } from '../../utils/eventActivity';
-import { formatLocalTime, findRecord, isDoneStatus, ProgressStatus } from '../../utils/eventProgress';
+import {
+  formatLocalTime,
+  findRecord,
+  isDoneStatus,
+  isPaymentRecord,
+  ProgressStatus,
+} from '../../utils/eventProgress';
 import { formatPaise } from '../../utils/money';
+import type { PaymentDisplayStatus } from '../../types/payments';
+import { paymentBadge } from '../../utils/paymentPresentation';
 import { activityPrice, canRecordRiderPayment } from '../../utils/offlinePayment';
 import { isExitedTourRider } from '../../utils/riderStatus';
 import ActivityStepper from './ActivityStepper';
@@ -38,6 +46,10 @@ export interface EventRiderCardModalProps {
   onClose: () => void;
   /** Given when the user may record offline payments */
   onRecordPayment?: (activityId: string) => void;
+  /** Current status by order ID; a payment record without one shows Paid */
+  paymentStatuses?: ReadonlyMap<string, PaymentDisplayStatus>;
+  /** Given when the user may view payment orders */
+  onViewOrder?: (orderId: string) => void;
   /** Dialogs opened from the card, rendered inside it */
   children?: React.ReactNode;
 }
@@ -70,6 +82,8 @@ export default function EventRiderCardModal({
   records,
   onClose,
   onRecordPayment,
+  paymentStatuses,
+  onViewOrder,
   children,
 }: EventRiderCardModalProps) {
   const { width, height } = useWindowDimensions();
@@ -89,25 +103,34 @@ export default function EventRiderCardModal({
       .map((step) => {
         const record = findRecord(records, rider.riderId, step.activityId);
         const isDone = step.status !== 'BLOCKED' && isDoneStatus(step.status);
+        const paid = Boolean(record && isDone && isPaymentRecord(record));
         const meta = record && isDone
           ? [
             formatLocalTime(record.timestamp),
-            METHOD_LABELS[record.method],
+            // The payment badge stands for the method of a payment record.
+            paid ? '' : METHOD_LABELS[record.method],
             record.scannedBy ? getAppUserDisplayName(record.scannedBy) : '',
             record.variantSelected ?? '',
           ].filter(Boolean).join(' · ')
           : undefined;
         const price = activityPrice(event.activities.find((activity) => activity.activityId === step.activityId));
-        const action = onRecordPayment && price !== null
-          && canRecordRiderPayment(event, occurrence, step.activityId, step.status)
-          ? {
+        const orderId = paid ? record?.paymentOrderId : null;
+        let action: { label: string; onPress: () => void } | undefined;
+        if (orderId && onViewOrder) {
+          action = { label: 'View order', onPress: () => onViewOrder(orderId) };
+        } else if (onRecordPayment && price !== null
+          && canRecordRiderPayment(event, occurrence, step.activityId, step.status)) {
+          action = {
             label: `Record offline payment (${formatPaise(price)})`,
             onPress: () => onRecordPayment(step.activityId),
-          }
+          };
+        }
+        const payment = paid
+          ? paymentBadge((orderId ? paymentStatuses?.get(orderId) : undefined) ?? 'PAID')
           : undefined;
-        return { ...step, isSelf: record?.method === 'SELF_SERVICE', meta, action };
+        return { ...step, isSelf: record?.method === 'SELF_SERVICE', meta, payment, action };
       });
-  }, [rider, event, occurrence, activityIds, statuses, records, getAppUserDisplayName, onRecordPayment]);
+  }, [rider, event, occurrence, activityIds, statuses, records, getAppUserDisplayName, onRecordPayment, onViewOrder, paymentStatuses]);
 
   if (!rider) return null;
 
