@@ -1,6 +1,6 @@
 # Tour and ride setup design
 
-_Last updated: 2026-12-11_
+_Last updated: 2026-12-14_
 
 `TourManagementScreen.tsx` is the management entry point for tour and ride definitions. It uses `tourApi.ts` and `rideApi.ts` via the shared client; `RideStatusManagementScreen.tsx` handles status changes, and ride-day controls handle eligible pit-stop opening and closing. The Home registry routes permitted users to Tour Management (read-only for users who cannot edit) and Ride Status Management. Backend state controls which ride status transitions are accepted.
 
@@ -23,6 +23,10 @@ Tour dates, rides, ordered stages and ride-specific float settings are edited in
 ## ID formats
 
 `components/tour/IdFormatEditor.tsx` sits below the tour status on Define/Update Tour. It reads the `DEFAULT` and `TOUR#<tourId>` rows of `ID_SEQUENCE` through `idSequenceApi.getTourIdSequenceRows` (admin API for Administrators, `/v1/config` for read-only users) and saves each separately with the row version. `utils/idFormat.ts` mirrors the backend rules and previews the next IDs from `preRegistrationSeq` and `riderSeq`. When `idSequenceLocked` is set, the tour's formats are read-only and a banner explains why; the default stays editable. The backend has no delete and rejects an empty override, so the editor says a saved override cannot be removed.
+
+## Payments per tour
+
+Administrators switch **Payments enabled** for a provisioned, non-archived tour with `components/payments/TourPaymentsSwitch.tsx`, below the tour status. It is saved through the Payments API, not with the tour; see [payments design](payments.md#per-tour-enable).
 
 ## Tour context
 

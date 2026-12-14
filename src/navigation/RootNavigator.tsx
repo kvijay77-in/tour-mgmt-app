@@ -18,6 +18,7 @@ import { TourProvider, useTour } from '../context/TourContext';
 import { AppConfigProvider } from '../context/AppConfigContext';
 import { NameDirectoryProvider } from '../context/NameDirectoryContext';
 import { NotificationProvider } from '../context/NotificationContext';
+import { PaymentsConfigProvider } from '../context/PaymentsConfigContext';
 import { COLORS } from '../constants/colors';
 import AuthNavigator from './AuthNavigator';
 import AppNavigator from './AppNavigator';
@@ -77,8 +78,10 @@ export default function RootNavigator() {
         <AppConfigProvider>
           <NameDirectoryProvider>
             <NotificationProvider>
-              <StatusBar style="auto" />
-              <AppNavigator />
+              <PaymentsConfigProvider>
+                <StatusBar style="auto" />
+                <AppNavigator />
+              </PaymentsConfigProvider>
             </NotificationProvider>
           </NameDirectoryProvider>
         </AppConfigProvider>

@@ -1,0 +1,199 @@
+# Payments design
+
+_Last updated: 2026-12-14_
+
+How the management app implements [Payments](../requirements/payments.md). The end-to-end design is the backend's [payments solution design](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/misc/payments-solution-design.md); the contract is the Payments section of the backend [API reference](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/api-reference.md).
+
+## Scope and status
+
+This app holds only the **Payment Foundation** screens. It has no Payment Integration or Gateway module: it never starts an online payment, never talks to a gateway and never holds credentials. It calls the backend, which owns every payment rule, amount and status. Riders pay in the Rider App.
+
+| Part | State |
+| --- | --- |
+| API base URL, types, permissions, API adapter, money and idempotency helpers | Built (M1) |
+| Payments configuration, Payments group, settings and merchant, per-tour enable | Built (M2) |
+| Activity payment fields in the event editor | Planned (M3) |
+| Dashboard, orders and order details | Planned (M4) |
+| Offline payments, requests and reminders | Planned (M5) |
+| Refunds and exceptions | Planned (M6) |
+| Reconciliation and bank upload | Planned (M7) |
+| Paid badges, scan exclusion, notification targets | Planned (M8) |
+| Email fields on notification rules | Planned (M9) |
+
+Sections about planned parts describe the agreed design, not working screens.
+
+## Structure
+
+| Path | Holds |
+| --- | --- |
+| `src/services/api/paymentsApi.ts` | Every management endpoint |
+| `src/types/payments.ts` | Payment types |
+| `src/context/PaymentsConfigContext.tsx` | Platform configuration and the user's access |
+| `src/utils/paymentVisibility.ts` | Who sees and does what |
+| `src/utils/paymentSettingsForm.ts` | Settings and merchant validation |
+| `src/utils/money.ts`, `src/utils/idempotency.ts` | Rupee and paise conversion; idempotency keys |
+| `src/screens/payments/`, `src/components/payments/` | Screens and components |
+
+## Base URL and configuration
+
+Payments have their own HTTP API. `apiClient` keeps two base URLs, `main` and `payments`, and `paymentsApi.ts` selects `payments` on each request.
+
+| Variable | Source |
+| --- | --- |
+| `EXPO_PUBLIC_PAYMENTS_API_BASE_URL` | SSM `/tour-data-api/<env>/mgmt/payments-api-endpoint` |
+| `EXPO_PUBLIC_REVIEW_PAYMENTS_API_BASE_URL` | Dev value, production package only (store reviewer) |
+
+The reviewer route switches both URLs together. Without a payments URL, or with `EXPO_PUBLIC_USE_MOCK_DATA`, payments are **not configured** and nothing about them is shown; there is no payment mock data. The web CSP `connect-src` must include the payments API origin and the payments data bucket origin (see [deployment](deployment.md#content-security-policy)).
+
+The tour write guard does not apply to payment calls: the Payments API enforces its own tour-status rules, and requests and refunds are allowed on completed tours.
+
+## Payments configuration
+
+`PaymentsConfigProvider` sits above the app navigator and reads `GET /v1/payments/config`:
+
+- after sign-in, only for users with `VIEW_PAYMENTS`;
+- when a payment screen, or tour setup with the payments switch, comes into focus;
+- when the connection returns.
+
+It holds `isConfigured`, `enabled`, `mode`, `merchantDisplayName` and the user's `access`. It is online-only and not stored on the device, because payment state must be current. A failed load means **off** and never blocks the app. After a settings or merchant save it applies the saved values directly, as the backend may serve the old ones for up to a minute.
+
+## Permissions and visibility
+
+| App permission | Backend permission | Roles |
+| --- | --- | --- |
+| `VIEW_PAYMENTS` | `PAYMENT_VIEW` | Administrator, Super User |
+| `MANAGE_PAYMENTS` | `PAYMENT_MANAGE` | Administrator |
+| `REFUND_PAYMENTS` | `PAYMENT_REFUND` | Administrator |
+| `RECONCILE_PAYMENTS` | `PAYMENT_RECONCILE` | Administrator |
+
+`getPaymentsAccess()` in `paymentVisibility.ts` turns the role and the configuration into access flags. Everything also needs payments configured.
+
+| Item | Shown with | While payments are off |
+| --- | --- | --- |
+| Dashboard and Exceptions modules | `VIEW_PAYMENTS` | Hidden |
+| Requests module | `MANAGE_PAYMENTS` | Hidden |
+| Reconciliation module | `RECONCILE_PAYMENTS` | Hidden |
+| Payment settings module | `MANAGE_PAYMENTS` | Shown, to switch payments on |
+| Per-tour enable on tour setup | `MANAGE_PAYMENTS` | Shown |
+| Offline payment, cancel request, reminders, resolve exception | `MANAGE_PAYMENTS` | Available |
+| Refund actions | `REFUND_PAYMENTS` | Available |
+| Payment section in the event editor | Users who can edit event definitions | Read-only once `paymentLockedAt` is set |
+
+The backend enforces every rule again. A `403` or `409` is shown with the backend message and the screen reloads.
+
+## Screens
+
+Payment screens are online-only and web-first with a mobile layout. They never use the offline queue. They are pushed screens with `ScreenHeader`; the modules are in the **Payments** group of `modules.ts`, which shows only modules whose screen exists.
+
+```mermaid
+flowchart TD
+  Home[Home / sidebar: Payments group] --> D[PaymentsDashboard]
+  Home --> SET[PaymentSettings + merchant]
+  D --> OL[PaymentOrders list]
+  OL --> OD[PaymentOrderDetail<br/>timeline, attempts, refunds]
+  OD --> RF[Refund dialog]
+  OD --> OFF[Record offline payment dialog]
+  D --> RQ[PaymentRequests: create, cancel, remind]
+  D --> EX[PaymentExceptions: resolve, retry refund]
+  D --> REC[Reconciliation]
+  REC --> STL[Settlements and details]
+  REC --> BU[Bank uploads: status and row errors]
+  REC --> BL[Bank lines: confirm, match, unmatch, ignore]
+  REC --> BF[Bank formats]
+  REC --> RPT[Report and CSV export]
+  APP[Applicants / Rider progress / Activity Log] -->|Paid badge| OD
+  APP --> OFF
+  EDT[Event definition editor] --> PAYF[Activity Payment section]
+  TS[Tour setup] --> TEN[Payments enabled for tour]
+```
+
+### Settings and merchant
+
+`PaymentSettingsScreen` reads `GET /v1/payments/settings` and `/merchant`. Every change is confirmed and sends only the changed values.
+
+- **Payments on** and **mode**: saved one at a time. Modes come from `allowedModes`; a saved mode outside that list keeps payments off and is flagged.
+- **Limits and timing**: maximum amount (entered in rupees), session expiry, status check interval and settlement fetch hour (IST). Other settings are not edited here.
+- **Merchant**: merchant ID, display name, payee VPA, masked settlement account, provider and contact. `paymentSettingsForm.ts` mirrors the backend rules. The backend cannot clear a saved value, so an emptied field is refused.
+- **Gateway credentials**: read-only. Either *Credentials configured* or the missing names, with a link to the backend credentials guide.
+
+### Per-tour enable
+
+`TourPaymentsSwitch` sits below the tour status on Define / Update tour for provisioned tours that are not archived. It saves at once with `PUT /v1/tours/{tourId}/payments/enabled`, separately from the tour form, and keeps unsaved form edits. A tour is payable only when payments are on for both the platform and the tour.
+
+### Activity payment (M3)
+
+A **Payment** section per activity: enable, amount, description and, on applicant events, the status set on success. Allowed only on activities with no effect or that collect inputs; enabling it makes the activity self-service. Read-only once a payment order exists. Occurrence overrides show no payment fields.
+
+### Dashboard and orders (M4)
+
+Totals for the tour by activity and request, and the open exception count. The order list filters, searches, pages and exports CSV (web download, mobile share). Order details show attempts, refunds, reversals and the timeline; unknown timeline types are shown as they are.
+
+### Offline payments, requests and reminders (M5)
+
+For a participant and activity, or a request, staff record cash or bank transfer with a reference and date; the amount is fixed. It works while payments are off.
+
+```mermaid
+sequenceDiagram
+  participant S as Staff (Applicants / progress)
+  participant UI as Offline payment dialog
+  participant API as Payments Mgmt API
+  S->>UI: Record offline payment (participant, activity)
+  UI->>UI: show fixed amount; method, reference, date
+  S->>UI: Confirm
+  UI->>API: POST /v1/tours/{tourId}/payments/offline-payments + Idempotency-Key
+  API-->>UI: order PAID (activity completed, status changed when configured)
+  UI->>S: success; refresh applicants / progress / log
+```
+
+Requests go to up to 200 tour riders or applicants with a title, amount, expiry and notes. A reminder is sent once per confirmation and is never retried, as each call sends a new message.
+
+### Refunds and exceptions (M6)
+
+A refund needs an amount up to what remains, and a reason. It never changes the activity record or applicant status.
+
+```mermaid
+flowchart TD
+  A[Refund on an order] --> B{REFUND_PAYMENTS?}
+  B -->|No| X[No action shown]
+  B -->|Yes| C{Payment made by UPI?}
+  C -->|Yes| D{Mode chosen}
+  C -->|No, offline| O[Outside gateway only]
+  D -->|Gateway| G[Refund pending until the gateway confirms]
+  D -->|Outside gateway| O
+  O --> R[Reference required; succeeds at once]
+  G --> F{Failed?}
+  F -->|Yes| T[Retry from order or exceptions]
+```
+
+One exception list covers unknown and duplicate payments, late completions, failed refunds, reversals, settlement mismatches and unmatched bank lines. Cases are resolved with a note, which moves no money.
+
+### Reconciliation (M7)
+
+Settlements, bank statement uploads, bank lines (confirm, match, unmatch, ignore), bank formats and a period report with CSV export. Uploads follow the hotel upload pattern.
+
+```mermaid
+flowchart TD
+  A[Choose format] --> B[Pick the CSV]
+  B --> C[Compute SHA-256]
+  C --> D[POST /v1/payments/bank-uploads]
+  D -->|BANK_FILE_DUPLICATE| E[Already uploaded: link to earlier upload]
+  D --> F[PUT the file to the presigned URL]
+  F --> G[Poll the upload]
+  G -->|COMPLETED| H[Show counts]
+  G -->|REJECTED| I[Show row errors; nothing applied]
+  G -->|FAILED| J[Upload again to import the rest]
+```
+
+### Existing screens and notifications (M8, M9)
+
+Applicants and event dashboards show **Paid** badges linking to the order. Records with a `paymentOrderId` have no Cancel. Payment activities cannot be recorded or scanned by staff, who use **Record offline payment**. Payment notifications open the order, exception or upload. Notification rules gain optional email fields.
+
+## Amounts
+
+The API uses integer paise in INR. People enter rupees: `rupeesToPaise` converts the typed digits without floating-point arithmetic, and accepts plain digits or Indian grouping with at most two decimals. `formatPaise` shows `₹1,23,456.78`. Confirmations repeat the amount.
+
+## Errors and retries
+
+`paymentsApi.ts` returns an outcome: success, or an error with the backend `code`, `message` and `details`. `400`, `403`, `404`, `409`, `422` and the gateway codes are outcomes; network and other server failures throw.
+
+Orders, offline payments, requests and refunds take an `Idempotency-Key`: the screen creates one per confirmed action (`createIdempotencyKey`) and passes the same key on every retry of that action.

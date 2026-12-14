@@ -65,6 +65,8 @@ import NotificationsScreen from '../screens/notifications/NotificationsScreen';
 import NotificationAnnounceScreen from '../screens/admin/NotificationAnnounceScreen';
 import NotificationRulesScreen from '../screens/admin/NotificationRulesScreen';
 import NotificationRemindersScreen from '../screens/admin/NotificationRemindersScreen';
+import PaymentSettingsScreen from '../screens/payments/PaymentSettingsScreen';
+import { usePaymentsConfig } from '../context/PaymentsConfigContext';
 import { EventSessionProvider } from '../context/EventSessionContext';
 import { SyncStatusProvider } from '../context/SyncStatusContext';
 import { Permission } from '../types/models';
@@ -284,8 +286,13 @@ function NotificationRemindersRoute({ navigation }: NativeStackScreenProps<AppSt
   return <NotificationRemindersScreen onClose={() => navigation.dispatch(goHomeAction())} />;
 }
 
+function PaymentSettingsRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'PaymentSettings'>) {
+  return <PaymentSettingsScreen onClose={() => navigation.dispatch(goHomeAction())} />;
+}
+
 function AppStack() {
   const { user } = useAuth();
+  const { access: payments } = usePaymentsConfig();
   const isAdministrator = user?.userRole === UserRole.ADMINISTRATOR;
   const canManageTours = isAdministrator || user?.userRole === UserRole.SUPER_USER;
   const can = (permission: Permission) => (user ? hasPermission(user.userRole, permission) : false);
@@ -406,6 +413,7 @@ function AppStack() {
       {can(Permission.NOTIFICATION_MANAGE) && (
         <Stack.Screen name="NotificationReminders" component={NotificationRemindersRoute} />
       )}
+      {payments.settings && <Stack.Screen name="PaymentSettings" component={PaymentSettingsRoute} />}
     </Stack.Navigator>
   );
 }

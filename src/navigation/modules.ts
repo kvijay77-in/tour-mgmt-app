@@ -14,9 +14,11 @@ import type { ComponentProps } from 'react';
 import { CommonActions } from '@react-navigation/native';
 import type { MaterialIcons } from '@expo/vector-icons';
 import { useAuth, AuthUser } from '../context/AuthContext';
+import { usePaymentsConfig } from '../context/PaymentsConfigContext';
 import { useTour } from '../context/TourContext';
 import { Permission, Tour, UserRole } from '../types/models';
 import { AppStackParamList } from '../types/navigation';
+import { NO_PAYMENTS_ACCESS, PaymentsAccess } from '../utils/paymentVisibility';
 import { hasPermission } from '../utils/permissions';
 import { isTourFeatureAvailable, TourFeature } from '../utils/tourSelection';
 
@@ -34,7 +36,7 @@ export interface ModuleEntry {
   group?: string;
   /** Set when the entry is disabled for some tour statuses */
   tourFeature?: TourFeature;
-  isVisible: (user: AuthUser) => boolean;
+  isVisible: (user: AuthUser, payments: PaymentsAccess) => boolean;
   getTarget?: (user: AuthUser) => ModuleTarget;
 }
 
@@ -105,6 +107,44 @@ export const MODULE_SECTIONS: ModuleSection[] = [
         icon: 'hotel',
         isVisible: can(Permission.MANAGE_HOTEL_ALLOCATIONS),
         getTarget: () => ({ route: 'HotelManagement', params: undefined }),
+      },
+    ],
+  },
+  {
+    // Entries without getTarget are screens of later payment phases.
+    id: 'payments',
+    title: 'Payments',
+    entries: [
+      {
+        id: 'payments-dashboard',
+        title: 'Payments dashboard',
+        icon: 'payments',
+        isVisible: (_user, payments) => payments.dashboard,
+      },
+      {
+        id: 'payment-requests',
+        title: 'Payment requests',
+        icon: 'request-quote',
+        isVisible: (_user, payments) => payments.requests,
+      },
+      {
+        id: 'payment-exceptions',
+        title: 'Payment exceptions',
+        icon: 'report-problem',
+        isVisible: (_user, payments) => payments.exceptions,
+      },
+      {
+        id: 'payment-reconciliation',
+        title: 'Reconciliation',
+        icon: 'account-balance',
+        isVisible: (_user, payments) => payments.reconciliation,
+      },
+      {
+        id: 'payment-settings',
+        title: 'Payment settings',
+        icon: 'settings',
+        isVisible: (_user, payments) => payments.settings,
+        getTarget: () => ({ route: 'PaymentSettings', params: undefined }),
       },
     ],
   },
@@ -252,23 +292,28 @@ export interface VisibleModules {
 export function useVisibleModules(): VisibleModules {
   const { user } = useAuth();
   const { tour } = useTour();
+  const { access } = usePaymentsConfig();
 
   return useMemo(() => {
-    const sections = user ? getVisibleModuleSections(user, tour) : [];
+    const sections = user ? getVisibleModuleSections(user, tour, access) : [];
     const entries = sections.flatMap((section) => section.entries);
     return { sections, entries, hasHome: entries.length > 1 };
-  }, [user, tour]);
+  }, [user, tour, access]);
 }
 
 /**
  * Sections and entries the user can reach. Empty sections are omitted.
  */
-export function getVisibleModuleSections(user: AuthUser, tour: Tour | null): VisibleModuleSection[] {
+export function getVisibleModuleSections(
+  user: AuthUser,
+  tour: Tour | null,
+  payments: PaymentsAccess = NO_PAYMENTS_ACCESS,
+): VisibleModuleSection[] {
   return MODULE_SECTIONS.map((section) => ({
     id: section.id,
     title: section.title,
     entries: section.entries.flatMap((entry): VisibleModuleEntry[] => {
-      if (!entry.getTarget || !entry.isVisible(user)) return [];
+      if (!entry.getTarget || !entry.isVisible(user, payments)) return [];
       return [{
         id: entry.id,
         title: entry.title,

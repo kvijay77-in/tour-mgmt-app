@@ -1,6 +1,6 @@
 # Using the Tour Management app
 
-_Last updated: 2026-12-11_
+_Last updated: 2026-12-14_
 
 This guide is for organizers and staff using the app during a tour. Your organizer decides which role and tours you can access. If a tile or action is missing, ask an Administrator to check your role and assignment.
 
@@ -25,7 +25,7 @@ flowchart LR
 
 ## Choose your work from Home
 
-Home shows only the tasks available to you, as compact tiles grouped under **Operations** (**Ride Day**, **Events**, **Applicants**, **Hotels**) and, for organizers, **Tour setup**, **People** and **Notifications**. If there is only one available task, the app may open it directly. On a wide browser screen, the same tasks appear in the side menu. Use the account menu to change password, check synchronization status or sign out. The notification bell opens your inbox. Every screen has the same blue title bar: the Home icon returns to Home, the back arrow returns to the previous screen, and short tasks (change password, change tour, upload hotel allocations) open over the current screen with a ✕ to close them.
+Home shows only the tasks available to you, as compact tiles grouped under **Operations** (**Ride Day**, **Events**, **Applicants**, **Hotels**) and, for organizers, **Payments**, **Tour setup**, **People** and **Notifications**. If there is only one available task, the app may open it directly. On a wide browser screen, the same tasks appear in the side menu. Use the account menu to change password, check synchronization status or sign out. The notification bell opens your inbox. Every screen has the same blue title bar: the Home icon returns to Home, the back arrow returns to the previous screen, and short tasks (change password, change tour, upload hotel allocations) open over the current screen with a ✕ to close them.
 
 > 📸 **Screenshot:** Home tiles for an Administrator
 
@@ -53,6 +53,19 @@ Use **Event definitions** to set up activities, choose whether registration is r
 **Personal codes** (under **Tour setup**) is where you add or correct riders' personal codes, which their QR codes carry. Use **Missing code only** to find riders without one.
 
 > 📸 **Screenshot:** Applicants screen and personal codes
+
+### Set up payments
+
+**Payments** appears only if your organizer's system has payments set up, and it needs a connection.
+
+1. Open **Payment settings**. Under **Merchant**, enter the account details riders pay into and your contact, then **Save merchant**.
+2. Check **Gateway credentials**. It says **Credentials configured** or lists what is missing. Credentials are never entered in the app; follow the linked guide.
+3. Choose the **Mode** (**MOCK** and **SANDBOX** are for testing; **LIVE** moves real money), then switch **Payments** on. You can also change the maximum amount and timing under **Limits and timing**.
+4. In **Define / Update tour**, choose the tour and switch **Payments enabled** on. The tour must be provisioned.
+
+Each change asks you to confirm. Riders can pay only when payments are on both here and for the tour. A saved merchant value can be changed but not removed.
+
+> 📸 **Screenshot:** Payment settings and the tour's Payments switch
 
 ### Manage people, files and messages
 

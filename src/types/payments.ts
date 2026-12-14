@@ -239,12 +239,15 @@ export interface PaymentMerchantFields {
   contactPhone?: string;
 }
 
-export interface PaymentMerchant extends PaymentMerchantFields {
+/** Fields are null until saved. */
+export type PaymentMerchant = {
+  [K in keyof PaymentMerchantFields]-?: string | null;
+} & {
   updatedAt?: string | null;
   updatedBy?: string | null;
   /** Parameter names only; credential values are never returned */
   credentials: { provider: string | null; mode: PaymentMode; configured: boolean; missing: string[] };
-}
+};
 
 export interface PaymentTotals {
   collectedPaise: number;

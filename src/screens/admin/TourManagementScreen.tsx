@@ -21,6 +21,7 @@ import { tourStatusActions, TourStatusAction } from '../../utils/tourStatus';
 import { logger } from '../../utils/logger';
 import ConfirmDialog from '../../components/artifacts/ConfirmDialog';
 import IdFormatEditor from '../../components/tour/IdFormatEditor';
+import TourPaymentsSwitch from '../../components/payments/TourPaymentsSwitch';
 import {
   addPitStop as addRidePitStop,
   createRideDraft,
@@ -272,6 +273,14 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
     }
   }, [applyResponse, pendingStatus, readOnly, refreshTourContext, tour]);
 
+  // Saved outside the tour form, so unsaved form edits are kept.
+  const applyPaymentsEnabled = useCallback((tourId: string, paymentsEnabled: boolean) => {
+    const apply = (item: Tour) => (item.tourId === tourId ? { ...item, paymentsEnabled } : item);
+    setTour((current) => (current ? apply(current) : current));
+    setTours((current) => current.map(apply));
+    void refreshTourContext();
+  }, [refreshTourContext]);
+
   const updateField = useCallback((field: keyof TourForm, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
     if (field === 'rideCount') {
@@ -477,6 +486,13 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
             </View>
             {isDirty && <Text style={styles.hint}>Save your changes before changing the status.</Text>}
           </>}
+          {tour && !readOnly && (
+            <TourPaymentsSwitch
+              key={`payments-${tour.tourId}`}
+              tour={tour}
+              onChanged={(paymentsEnabled) => applyPaymentsEnabled(tour.tourId, paymentsEnabled)}
+            />
+          )}
           {tour && <IdFormatEditor key={tour.tourId} tour={tour} readOnly={readOnly} />}
 
           {!readOnly && <View style={styles.actions}>

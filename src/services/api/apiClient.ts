@@ -53,6 +53,10 @@ export function setApiBaseUrl(url: string, api: ApiName = 'main'): void {
   logger.info(TAG, `API base URL (${api}) set to ${_apiBaseUrls[api]}`);
 }
 
+export function isApiConfigured(api: ApiName): boolean {
+  return Boolean(_apiBaseUrls[api]);
+}
+
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_RETRIES = 3;
 const INITIAL_RETRY_DELAY_MS = 2_000;

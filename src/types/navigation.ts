@@ -69,6 +69,12 @@ export type AppStackParamList = {
   NotificationAnnounce: undefined;
   NotificationRules: undefined;
   NotificationReminders: undefined;
+  // Payments
+  PaymentsDashboard: undefined;
+  PaymentRequests: undefined;
+  PaymentExceptions: undefined;
+  PaymentReconciliation: undefined;
+  PaymentSettings: undefined;
 };
 
 // Phase 2: Main tab navigator (Dashboard, CheckIn, Log)

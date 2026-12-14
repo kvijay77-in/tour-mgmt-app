@@ -1,6 +1,6 @@
 # Project structure
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-14_
 
 This is a navigational overview of the current repository, not an inventory of every file.
 
@@ -12,10 +12,10 @@ metro.config.js         Expo Metro defaults; excludes deployment-only .env.web.*
 eas.json                EAS build profiles
 samconfig.toml          SAM Dev/Production deployment defaults
 src/
-├── components/         Shared UI (including the Test ribbon), dashboard, events (progress strip, filter dropdown, rider pop-up, definition sub-editors, applicant detail and action dialog), tour (picker, ID format editor), artifacts and rider profile
+├── components/         Shared UI (including the Test ribbon), dashboard, events (progress strip, filter dropdown, rider pop-up, definition sub-editors, applicant detail and action dialog), tour (picker, ID format editor), payments (per-tour switch), artifacts and rider profile
 ├── config/             App configuration and review routing
 ├── constants/          Colors, roles, stages, layout and ID codes
-├── context/            Auth, app config, tours, rides, events (including OccurrenceDashboardContext), offline, notifications
+├── context/            Auth, app config, tours, rides, events (including OccurrenceDashboardContext), offline, notifications, payments configuration
 ├── navigation/         Auth/root/app navigators, event occurrence tab navigator and Home module registry
 ├── screens/
 │   ├── admin/          Tours, ride status, users, personal codes, artifacts, notifications, exit
@@ -25,6 +25,7 @@ src/
 │   ├── events/         Events, occurrences, ApplicantsScreen, OccurrenceRegistrationsScreen, hotels, baggage and progress
 │   ├── home/           Role-aware module hub
 │   ├── notifications/  Inbox
+│   ├── payments/       Payment settings and merchant
 │   └── settings/       Sync status and advanced settings
 ├── services/
 │   ├── api/            HTTP client and feature-specific adapters (tourUserApi.ts, applicantsApi.ts, adminProfilesApi.ts, idSequenceApi.ts, paymentsApi.ts for the separate Payments API)
@@ -37,7 +38,7 @@ src/
 │   ├── riderProfile/   Profile configuration
 │   └── sync/           Outbound check-in and event delivery
 ├── types/              Models, payment types (payments.ts) and navigation types
-└── utils/              Permissions, validation, domain helpers (including eventRegistrations.ts, eventProgress.ts, eventEffects.ts, eventWindows.ts, applicantStatus.ts, applicantActions.ts, idFormat.ts, personalCode.ts, occurrenceQuickActions.ts, overrideRequest.ts, money.ts, idempotency.ts) and logger
+└── utils/              Permissions, validation, domain helpers (including eventRegistrations.ts, eventProgress.ts, eventEffects.ts, eventWindows.ts, applicantStatus.ts, applicantActions.ts, idFormat.ts, personalCode.ts, occurrenceQuickActions.ts, overrideRequest.ts, money.ts, idempotency.ts, paymentVisibility.ts, paymentSettingsForm.ts) and logger
 tools/                  backend-config.mjs (EAS/web backend values), setup-link generator, web.sh (web infra deploy and publish)
 infra/                  SAM hosting template (infra/web.yaml)
 Makefile                web-infra / web-publish targets

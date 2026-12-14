@@ -27,7 +27,19 @@ EAS selects the app identity and primary backend at build time: the `test` profi
 
 ## Screen layout and navigation
 
-Home is a compact launcher: `modules.ts` groups tiles into Operations, Tour setup, People and Notifications, and `HomeScreen.tsx` lays them out 3 a row on phones (4 on wide phones, fixed-width tiles on desktop). The desktop sidebar lists the same sections.
+Home is a compact launcher: `modules.ts` groups tiles into Operations, Payments, Tour setup, People and Notifications, and `HomeScreen.tsx` lays them out 3 a row on phones (4 on wide phones, fixed-width tiles on desktop). The desktop sidebar lists the same sections. A section with no entry for the user is hidden; the **Payments** entries also depend on the [payments configuration](payments.md#permissions-and-visibility).
+
+```mermaid
+flowchart LR
+  H[Home / sidebar] --> OP[Operations]
+  H --> PAY[Payments]
+  H --> TS[Tour setup]
+  H --> PE[People]
+  H --> NO[Notifications]
+  PAY --> PS[Payment settings]
+```
+
+Payment screens are online-only; they never use the offline queue ([payments design](payments.md)).
 
 Every other screen uses `src/components/common/ScreenHeader.tsx` (blue bar, title, optional tour chip, right-side `HeaderIconButton` / `HeaderTextButton`) and follows one rule:
 
