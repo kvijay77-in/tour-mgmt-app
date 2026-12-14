@@ -6,13 +6,17 @@
 
 import type {
   ActivityEffect,
+  ActivityPayment,
+  ApplicantStatus,
   EventActivity,
   EventDefinition,
   InputField,
   InputFieldType,
   ParticipantScope,
 } from '../types/models';
+import { APPLICANT_STATUSES, canTransition, DEFAULT_ELIGIBLE_STATUSES, eligibleStatusesFor } from './applicantStatus';
 import { validateDateRange } from './eventWindows';
+import { formatPaise, rupeesToPaise } from './money';
 
 export const PARTICIPANT_SCOPE_LABELS: Record<ParticipantScope, string> = {
   TOUR_RIDER: 'Tour riders',
@@ -68,6 +72,83 @@ export function isStaffOnlyEffect(effect: ActivityEffect | undefined): boolean {
 /** Opt-out is only meaningful for activities that do not change the participant. */
 export function effectAllowsOptOut(effect: ActivityEffect | undefined): boolean {
   return effect === undefined || effect === 'NONE' || effect === 'CAPTURE_INPUT';
+}
+
+// ---------------------------------------------------------------------------
+// Payment
+// ---------------------------------------------------------------------------
+
+export const MAX_PAYMENT_DESCRIPTION_LENGTH = 200;
+const MIN_PAYMENT_PAISE = 100;
+
+/** Paying cannot carry record data, so only these effects can be completed by it. */
+export function effectAllowsPayment(effect: ActivityEffect): boolean {
+  return effect === 'NONE' || effect === 'CAPTURE_INPUT';
+}
+
+/** Why the activity cannot be completed by paying, or null when it can. */
+export function paymentBlocker(
+  activity: Pick<EventActivity, 'effect' | 'inputFields' | 'variantOptions'>,
+): string | null {
+  if (!effectAllowsPayment(effectOf(activity))) {
+    return `Payment is only for activities with "${EFFECT_LABELS.NONE}" or "${EFFECT_LABELS.CAPTURE_INPUT}".`;
+  }
+  if (activity.inputFields?.some((field) => field.required)) {
+    return 'Payment does not collect inputs: no input field may be required.';
+  }
+  if (activity.variantOptions.length > 0) {
+    return 'Payment does not collect a variant: remove the variant options.';
+  }
+  return null;
+}
+
+export function canHavePayment(
+  activity: Pick<EventActivity, 'effect' | 'inputFields' | 'variantOptions'>,
+): boolean {
+  return paymentBlocker(activity) === null;
+}
+
+/** Statuses a payment may set: reachable from every status that can pay. */
+export function allowedSuccessStatuses(
+  activity: Pick<EventActivity, 'eligibleStatuses'>,
+): ApplicantStatus[] {
+  const eligible = eligibleStatusesFor(activity);
+  // REGISTERED needs a Rider ID and WITHDRAWN is its own decision.
+  return APPLICANT_STATUSES.filter(
+    (target) => DEFAULT_ELIGIBLE_STATUSES.includes(target) && eligible.every((from) => canTransition(from, target)),
+  );
+}
+
+/** Amount text of the editor for a stored payment. */
+export function toPaymentAmountText(payment: ActivityPayment | null | undefined): string {
+  return payment?.amountPaise === undefined ? '' : formatPaise(payment.amountPaise).replace('₹', '');
+}
+
+/** The activity with the typed rupee amount; an invalid amount is left out. */
+export function withPaymentAmount<T extends EventActivity>(activity: T, amountText: string): T {
+  if (!activity.payment) return activity;
+  return { ...activity, payment: { ...activity.payment, amountPaise: rupeesToPaise(amountText) ?? undefined } };
+}
+
+/** The block to send; an activity without payment has none. */
+function toActivityPayment(activity: EventActivity, scope: ParticipantScope): ActivityPayment | undefined {
+  const payment = activity.payment;
+  if (!payment?.enabled) return undefined;
+  // A locked block must go back exactly as stored: add no empty keys.
+  return {
+    enabled: true,
+    ...(payment.amountPaise !== undefined ? { amountPaise: payment.amountPaise } : {}),
+    description: (payment.description ?? '').trim(),
+    ...(scope === 'APPLICANT' && payment.onSuccessStatus ? { onSuccessStatus: payment.onSuccessStatus } : {}),
+  };
+}
+
+/** The backend states the maximum in paise; show it in rupees. */
+export function describePaymentAmountLimit(message: string): string {
+  return message.replace(
+    /amountPaise must be at most (\d+)/,
+    (_, paise: string) => `The payment amount must be at most ${formatPaise(Number(paise))}`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -128,6 +209,8 @@ export type ActivityExtensions = Pick<
   | 'opensOn'
   | 'closesOn'
   | 'notifyOnRecordRuleId'
+  | 'payment'
+  | 'selfServiceAllowed'
 >;
 
 /**
@@ -159,6 +242,11 @@ export function toActivityExtensions(activity: EventActivity, scope: Participant
   if (activity.closesOn?.trim()) result.closesOn = activity.closesOn.trim();
   if (isApplicant && activity.notifyOnRecordRuleId?.trim()) {
     result.notifyOnRecordRuleId = activity.notifyOnRecordRuleId.trim();
+  }
+  const payment = toActivityPayment(activity, scope);
+  if (payment) {
+    result.payment = payment;
+    result.selfServiceAllowed = true;
   }
   return result;
 }
@@ -200,7 +288,15 @@ function inputFieldsError(fields: readonly InputField[]): string | null {
   return null;
 }
 
-export type ActivityExtensionError = 'window' | 'effect' | 'decisionOptions' | 'inputFields';
+export type ActivityExtensionError =
+  | 'window'
+  | 'effect'
+  | 'decisionOptions'
+  | 'inputFields'
+  | 'payment'
+  | 'paymentAmount'
+  | 'paymentDescription'
+  | 'paymentStatus';
 
 /**
  * Client checks mirroring the backend, per activity (in sequence order).
@@ -248,6 +344,21 @@ export function validateActivityExtensions(
     } else {
       const inputError = inputFieldsError(extensions.inputFields ?? []);
       if (inputError) errors[`${key}.inputFields`] = inputError;
+    }
+
+    const payment = extensions.payment;
+    if (payment) {
+      const blocker = paymentBlocker(activity);
+      if (blocker) errors[`${key}.payment`] = blocker;
+      if (payment.amountPaise === undefined || payment.amountPaise < MIN_PAYMENT_PAISE) {
+        errors[`${key}.paymentAmount`] = 'Enter an amount of at least ₹1, with at most two decimals.';
+      }
+      if (!payment.description || payment.description.length > MAX_PAYMENT_DESCRIPTION_LENGTH) {
+        errors[`${key}.paymentDescription`] = `Enter a description (max ${MAX_PAYMENT_DESCRIPTION_LENGTH} characters).`;
+      }
+      if (payment.onSuccessStatus && !allowedSuccessStatuses(activity).includes(payment.onSuccessStatus)) {
+        errors[`${key}.paymentStatus`] = 'This status is not allowed from every eligible applicant status.';
+      }
     }
   });
   return errors;

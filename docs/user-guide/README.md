@@ -62,6 +62,7 @@ Use **Event definitions** to set up activities, choose whether registration is r
 2. Check **Gateway credentials**. It says **Credentials configured** or lists what is missing. Credentials are never entered in the app; follow the linked guide.
 3. Choose the **Mode** (**MOCK** and **SANDBOX** are for testing; **LIVE** moves real money), then switch **Payments** on. You can also change the maximum amount and timing under **Limits and timing**.
 4. In **Define / Update tour**, choose the tour and switch **Payments enabled** on. The tour must be provisioned.
+5. In **Event definitions**, set a price on each activity riders pay for: switch on **Collect a payment** and enter the amount and a description. Make each priced add-on its own activity, and switch **Riders may self-serve** on for the event. Payment is possible on activities with no effect or that collect inputs, without required inputs or variant options. On applicant events you can also choose the status a payment sets; first limit **Eligible applicant statuses**, for example to **Confirmed** for **Tour fee paid**. Once someone has started paying for an activity, its payment settings are locked.
 
 Each change asks you to confirm. Riders can pay only when payments are on both here and for the tour. A saved merchant value can be changed but not removed.
 

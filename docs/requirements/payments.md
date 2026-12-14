@@ -1,6 +1,6 @@
 # Payments
 
-_Last updated: 2026-12-13_
+_Last updated: 2026-12-14_
 
 Organizers configure what riders pay for, follow payments, record offline payments, request payments, refund, and reconcile the money with the gateway and the bank. The backend owns every payment rule, amount and status and is the only part that talks to the payment gateway. The approved end-to-end design is the backend's [payments solution design](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/misc/payments-solution-design.md); the backend [payments requirements](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/requirements/payments.md), [API reference](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/api-reference.md) and [RBAC reference](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/rbac.md) are the contract.
 
@@ -33,7 +33,7 @@ Organizers configure what riders pay for, follow payments, record offline paymen
 
 - The event definition editor has a **Payment** section per activity: enable, amount, description and, on applicant events, the status to set on success (from the statuses the backend allows).
 - Payment can be enabled only on activities with no effect or that collect inputs. Enabling payment makes the activity self-service. Optional activities may still allow opt-out. Each priced add-on is its own activity.
-- Once the first payment order exists, the payment fields are read-only, with a note that they are locked.
+- Once the first payment order exists for an activity, its payment fields are read-only, with a note that they are locked. Other activities stay editable.
 - Occurrence overrides do not show payment fields.
 
 ## Payments dashboard and orders

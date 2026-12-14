@@ -41,18 +41,22 @@ import { EventActivity, EventDefinition, EventType, ParticipantScope, Permission
 import { AppStackParamList } from '../../types/navigation';
 import { nextActivityId, recomputeSequence } from '../../utils/eventActivity';
 import {
+  describePaymentAmountLimit,
   effectAllowsOptOut,
   effectOf,
   isStaffOnlyEffect,
   PARTICIPANT_SCOPE_LABELS,
   scopeOf,
   toActivityExtensions,
+  toPaymentAmountText,
   validateActivityExtensions,
+  withPaymentAmount,
 } from '../../utils/eventEffects';
 import { validateDateRange } from '../../utils/eventWindows';
 import { logger } from '../../utils/logger';
 import { hasPermission } from '../../utils/permissions';
 import ActivityEffectFields from '../../components/events/ActivityEffectFields';
+import ActivityPaymentFields from '../../components/events/ActivityPaymentFields';
 import ScreenHeader from '../../components/common/ScreenHeader';
 import { FormTextField, FormToggle, RuleSelectorField } from '../../components/events/FormFields';
 import StatusBanner from '../../components/events/StatusBanner';
@@ -88,6 +92,8 @@ interface EventForm {
 interface ActivityDraft extends EventActivity {
   isNew: boolean;
   variantText: string;
+  /** Payment amount in rupees as typed */
+  amountText: string;
 }
 
 type FieldErrors = Record<string, string>;
@@ -132,13 +138,20 @@ function toDraft(activity: Partial<EventActivity> & Pick<EventActivity, 'activit
     opensOn: activity.opensOn,
     closesOn: activity.closesOn,
     notifyOnRecordRuleId: activity.notifyOnRecordRuleId,
+    payment: activity.payment,
     isNew,
     variantText: variantOptions.join(', '),
+    amountText: toPaymentAmountText(activity.payment),
   };
 }
 
 function parseVariants(text: string): string[] {
   return [...new Set(text.split(',').map((item) => item.trim()).filter(Boolean))];
+}
+
+/** The draft with its typed text turned into the activity values. */
+function toTypedActivity(draft: ActivityDraft): ActivityDraft {
+  return withPaymentAmount({ ...draft, variantOptions: parseVariants(draft.variantText) }, draft.amountText);
 }
 
 function toActivityInputs(drafts: ActivityDraft[], scope: ParticipantScope): EventActivityInput[] {
@@ -155,7 +168,7 @@ function toActivityInputs(drafts: ActivityDraft[], scope: ParticipantScope): Eve
     variantOptions: parseVariants(draft.variantText),
     notes: draft.notes.trim(),
     selfServiceAllowed: draft.selfServiceAllowed,
-    ...toActivityExtensions(draft, scope),
+    ...toActivityExtensions(toTypedActivity(draft), scope),
   }));
 }
 
@@ -213,7 +226,7 @@ function validate(form: EventForm, drafts: ActivityDraft[], isCreate: boolean): 
     }
   });
   const dates = dateError ? { startDate: '', endDate: '' } : form;
-  return { ...errors, ...validateActivityExtensions(drafts, form.participantScope, dates) };
+  return { ...errors, ...validateActivityExtensions(drafts.map(toTypedActivity), form.participantScope, dates) };
 }
 
 /** Event flags and ID types sent for the form's scope. */
@@ -278,6 +291,8 @@ interface ActivityFieldsProps {
   inheritedCodes: string[];
   wide: boolean;
   disabled: boolean;
+  paymentLocked: boolean;
+  eventSelfServiceAllowed: boolean;
   onChange: (patch: Partial<ActivityDraft>) => void;
 }
 
@@ -300,11 +315,16 @@ function ActivityFields({
   inheritedCodes,
   wide,
   disabled,
+  paymentLocked,
+  eventSelfServiceAllowed,
   onChange,
 }: ActivityFieldsProps) {
   const key = draft.activityId;
   const staffOnly = isStaffOnlyEffect(draft.effect);
-  const selfServiceDisabled = disabled || staffOnly;
+  // A payment activity is always self-service.
+  const paid = Boolean(draft.payment?.enabled) && !staffOnly;
+  const selfService = paid ? true : draft.selfServiceAllowed;
+  const selfServiceDisabled = disabled || staffOnly || paid;
   const togglePrerequisite = (id: string) => {
     const selected = draft.prerequisiteActivityIds.includes(id);
     onChange({
@@ -340,17 +360,17 @@ function ActivityFields({
             <TouchableOpacity
               key={option.label}
               accessibilityRole="radio"
-              accessibilityState={{ selected: draft.selfServiceAllowed === option.value, disabled: selfServiceDisabled }}
+              accessibilityState={{ selected: selfService === option.value, disabled: selfServiceDisabled }}
               disabled={selfServiceDisabled}
               onPress={() => onChange({ selfServiceAllowed: option.value })}
               style={[
                 styles.segment,
                 styles.segmentFixed,
-                draft.selfServiceAllowed === option.value && styles.segmentSelected,
+                selfService === option.value && styles.segmentSelected,
                 staffOnly && styles.disabled,
               ]}
             >
-              <Text numberOfLines={1} style={[styles.segmentText, draft.selfServiceAllowed === option.value && styles.segmentTextSelected]}>
+              <Text numberOfLines={1} style={[styles.segmentText, selfService === option.value && styles.segmentTextSelected]}>
                 {option.label}
               </Text>
             </TouchableOpacity>
@@ -359,7 +379,9 @@ function ActivityFields({
         <Text style={styles.hint}>
           {staffOnly
             ? 'Only staff can record this activity.'
-            : '"Not allowed" at the event, activity or occurrence always wins.'}
+            : paid
+              ? 'Payment activities are self-service.'
+              : '"Not allowed" at the event, activity or occurrence always wins.'}
         </Text>
       </View>
       <View style={wide ? styles.columns : undefined}>
@@ -435,6 +457,22 @@ function ActivityFields({
           effect: errors[`${key}.effect`],
           decisionOptions: errors[`${key}.decisionOptions`],
           inputFields: errors[`${key}.inputFields`],
+        }}
+        wide={wide}
+        disabled={disabled}
+        onChange={onChange}
+      />
+      <ActivityPaymentFields
+        activity={toTypedActivity(draft)}
+        amountText={draft.amountText}
+        scope={scope}
+        locked={paymentLocked}
+        eventSelfServiceAllowed={eventSelfServiceAllowed}
+        errors={{
+          payment: errors[`${key}.payment`],
+          paymentAmount: errors[`${key}.paymentAmount`],
+          paymentDescription: errors[`${key}.paymentDescription`],
+          paymentStatus: errors[`${key}.paymentStatus`],
         }}
         wide={wide}
         disabled={disabled}
@@ -594,6 +632,22 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
     ));
   };
 
+  /** Reload the lock and the locked payment settings, keeping other unsaved edits. */
+  const refreshPaymentLock = async () => {
+    if (!tourId || !eventId) return;
+    const outcome = await getEvent(tourId, eventId);
+    if (outcome.kind === 'error') return;
+    const activities = [...(outcome.data.activities ?? [])].sort((a, b) => a.sequenceNo - b.sequenceNo);
+    setOriginal({ ...outcome.data, activities });
+    const locked = new Set(outcome.data.paymentLockedActivityIds ?? []);
+    setDrafts((current) => current.map((draft) => {
+      const stored = activities.find((activity) => activity.activityId === draft.activityId);
+      return stored && locked.has(draft.activityId)
+        ? { ...draft, payment: stored.payment, amountText: toPaymentAmountText(stored.payment) }
+        : draft;
+    }));
+  };
+
   const applyServerError = (error: EventApiError) => {
     if (error.status === 404 && error.code === 'EVENT_NOT_FOUND') {
       setNotFound(true);
@@ -603,7 +657,7 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
       setErrors((current) => ({ ...current, eventId: error.message }));
       return;
     }
-    setBanner({ kind: error.kind, message: error.message });
+    setBanner({ kind: error.kind, message: describePaymentAmountLimit(error.message) });
   };
 
   const handleSave = async () => {
@@ -657,6 +711,10 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
         const outcome = await updateEvent(tourId, original.eventId, changes);
         if (outcome.kind === 'error') {
           applyServerError(outcome.error);
+          if (outcome.error.code === 'PAYMENT_LOCKED') {
+            // Keep the backend message even when the reload fails.
+            await refreshPaymentLock().catch((err: unknown) => logger.warn(TAG, 'Reloading the payment lock failed', err));
+          }
           return;
         }
       }
@@ -849,6 +907,8 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
         inheritedCodes={form.defaultAllowedTypeCodes}
         wide={isDesktop}
         disabled={inputsDisabled}
+        paymentLocked={Boolean(original?.paymentLockedActivityIds?.includes(draft.activityId))}
+        eventSelfServiceAllowed={form.selfServiceAllowed}
         onChange={(patch) => updateDraft(draft.activityId, patch)}
       />
     );

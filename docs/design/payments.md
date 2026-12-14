@@ -12,7 +12,7 @@ This app holds only the **Payment Foundation** screens. It has no Payment Integr
 | --- | --- |
 | API base URL, types, permissions, API adapter, money and idempotency helpers | Built (M1) |
 | Payments configuration, Payments group, settings and merchant, per-tour enable | Built (M2) |
-| Activity payment fields in the event editor | Planned (M3) |
+| Activity payment fields in the event editor | Built (M3) |
 | Dashboard, orders and order details | Planned (M4) |
 | Offline payments, requests and reminders | Planned (M5) |
 | Refunds and exceptions | Planned (M6) |
@@ -77,7 +77,7 @@ It holds `isConfigured`, `enabled`, `mode`, `merchantDisplayName` and the user's
 | Per-tour enable on tour setup | `MANAGE_PAYMENTS` | Shown |
 | Offline payment, cancel request, reminders, resolve exception | `MANAGE_PAYMENTS` | Available |
 | Refund actions | `REFUND_PAYMENTS` | Available |
-| Payment section in the event editor | Users who can edit event definitions | Read-only once `paymentLockedAt` is set |
+| Payment section in the event editor | Users who can edit event definitions | Available; an activity's fields are read-only once it is locked |
 
 The backend enforces every rule again. A `403` or `409` is shown with the backend message and the screen reloads.
 
@@ -120,9 +120,16 @@ flowchart TD
 
 `TourPaymentsSwitch` sits below the tour status on Define / Update tour for provisioned tours that are not archived. It saves at once with `PUT /v1/tours/{tourId}/payments/enabled`, separately from the tour form, and keeps unsaved form edits. A tour is payable only when payments are on for both the platform and the tour.
 
-### Activity payment (M3)
+### Activity payment
 
-A **Payment** section per activity: enable, amount, description and, on applicant events, the status set on success. Allowed only on activities with no effect or that collect inputs; enabling it makes the activity self-service. Read-only once a payment order exists. Occurrence overrides show no payment fields.
+`components/events/ActivityPaymentFields.tsx` adds a **Payment** section to each activity: enable, amount (rupees), description and, on applicant events, the status set on success. The rules live in `utils/eventEffects.ts` and mirror the backend.
+
+- **Where it shows:** on activities with effect *No effect* or *Collect inputs*, when the build has a payments API or the activity already carries a payment block. Payments need not be switched on.
+- **Not payable:** required input fields or variant options, as paying collects neither. The reason is shown.
+- **Self-service:** an enabled payment sends `selfServiceAllowed: true` and fixes the activity control to *Allowed*. The form warns when the event's *Riders may self-serve* is off, which pauses rider payment.
+- **Status on success:** only statuses every eligible applicant status can move to, never Registered or Withdrawn. The default eligible statuses share none, so eligibility must be narrowed first.
+- **Lock:** per activity, from `paymentLockedActivityIds`; other activities stay editable. The stored block is sent back unchanged. On `409 PAYMENT_LOCKED` the lock and locked payment settings are reloaded and other unsaved edits are kept.
+- A switched-off payment sends no block. Occurrence overrides show and send no payment fields.
 
 ### Dashboard and orders (M4)
 

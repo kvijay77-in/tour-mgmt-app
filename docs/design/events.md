@@ -1,6 +1,6 @@
 # Events and hotels design
 
-_Last updated: 2026-12-11_
+_Last updated: 2026-12-14_
 
 `AppNavigator.tsx` registers `Applicants`, `EventsHome`, `EventDefinitionList`, `EventDefinitionEditor`, `OccurrenceManagement`, `OccurrenceRegistrations`, `EventOccurrence` (tabbed dashboard: Event progress | Scan | Activity Log), `BaggageReconciliation`, `RiderProgress`, `HotelManagement`, `HotelDefinitions`, `HotelAllocationUpload`, `HotelAllocationAdjust` and `RiderExit` behind permission gates. The Events, Hotels (room allocation, Operations section) and Hotel definitions (hotel master list, Tour setup section) Home tiles use the same gates through `src/navigation/modules.ts`; both hotel screens need `MANAGE_HOTEL_ALLOCATIONS`.
 
@@ -41,6 +41,7 @@ Event registration defaults off. When enabled, rider registration is required fo
 - `utils/eventEffects.ts` holds the effects and input types allowed per `participantScope`, the staff-only effects, the extension fields sent on save and the client validation of the editor.
 - `utils/eventWindows.ts` resolves windows (override, else activity, else occurrence, clipped to the occurrence), validates date ranges and formats occurrence labels. "Open today" uses the UTC date.
 - `EventDefinitionEditorScreen` has the scope selector (locked once occurrences exist), event dates and per-activity window, effect, decision options, eligible statuses, input fields (`InputFieldsEditor`, `ActivityEffectFields`) and notify-on-record rule.
+- The editor's per-activity **Payment** section (`ActivityPaymentFields`) sets a price; a payment activity is self-service and its settings lock once a payment is started. See [payments design](payments.md#activity-payment).
 - `OccurrenceManagementScreen` takes start and end dates (applicant events default to the event dates), edits the end date while open, and generates single-day windows for a range. For applicant events it hides Scan, Registrations and the linked-occurrence picker.
 - `ActivityOverrideEditor` also overrides the window and switches input options off. `utils/overrideRequest.ts` builds the request: cleared fields are sent as `null`, except `skipped`, which the backend rejects as `null`; it is omitted, or sent as `false` when a value is stored.
 - On applicant events the occurrence tabs are Event progress and Activity Log only. Names in the log come from the dashboard rows, because pre-registration IDs are not in the name directory.
