@@ -14,6 +14,8 @@ export interface PaymentsState {
 }
 
 export interface PaymentsAccess {
+  /** Order list and order details; reachable while payments are off */
+  view: boolean;
   /** Modules of the Payments group */
   dashboard: boolean;
   requests: boolean;
@@ -29,6 +31,7 @@ export interface PaymentsAccess {
 }
 
 export const NO_PAYMENTS_ACCESS: PaymentsAccess = {
+  view: false,
   dashboard: false,
   requests: false,
   exceptions: false,
@@ -49,6 +52,7 @@ export function getPaymentsAccess(
   const manage = can(Permission.MANAGE_PAYMENTS);
   const inGroup = enabled && view;
   return {
+    view,
     dashboard: inGroup,
     requests: inGroup && manage,
     exceptions: inGroup,

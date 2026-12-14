@@ -71,6 +71,8 @@ export type AppStackParamList = {
   NotificationReminders: undefined;
   // Payments
   PaymentsDashboard: undefined;
+  PaymentOrders: undefined;
+  PaymentOrderDetail: { tourId: string; orderId: string };
   PaymentRequests: undefined;
   PaymentExceptions: undefined;
   PaymentReconciliation: undefined;

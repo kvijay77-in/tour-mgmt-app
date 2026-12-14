@@ -36,6 +36,9 @@ flowchart LR
   H --> TS[Tour setup]
   H --> PE[People]
   H --> NO[Notifications]
+  PAY --> PD[Payments dashboard]
+  PD --> PO[Payment orders]
+  PO --> POD[Order details]
   PAY --> PS[Payment settings]
 ```
 

@@ -120,6 +120,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
         title: 'Payments dashboard',
         icon: 'payments',
         isVisible: (_user, payments) => payments.dashboard,
+        getTarget: () => ({ route: 'PaymentsDashboard', params: undefined }),
       },
       {
         id: 'payment-requests',

@@ -15,13 +15,13 @@ describe('getPaymentsAccess', () => {
   });
 
   it('gives a super user the view modules only', () => {
-    expect(granted(getPaymentsAccess(UserRole.SUPER_USER, ON))).toEqual(['dashboard', 'exceptions']);
+    expect(granted(getPaymentsAccess(UserRole.SUPER_USER, ON))).toEqual(['dashboard', 'exceptions', 'view']);
   });
 
   it('keeps settings, the tour switch and staff actions while payments are off', () => {
     expect(granted(getPaymentsAccess(UserRole.ADMINISTRATOR, OFF)))
-      .toEqual(['manage', 'refund', 'settings', 'tourSwitch']);
-    expect(getPaymentsAccess(UserRole.SUPER_USER, OFF)).toEqual(NO_PAYMENTS_ACCESS);
+      .toEqual(['manage', 'refund', 'settings', 'tourSwitch', 'view']);
+    expect(granted(getPaymentsAccess(UserRole.SUPER_USER, OFF))).toEqual(['view']);
   });
 
   it('hides everything without a payments API', () => {

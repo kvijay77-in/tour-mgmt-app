@@ -68,6 +68,16 @@ Each change asks you to confirm. Riders can pay only when payments are on both h
 
 > 📸 **Screenshot:** Payment settings and the tour's Payments switch
 
+### Follow payments
+
+1. Open **Payments dashboard** and check the tour shown in the title bar. It totals what has been collected, is pending, has failed or has been refunded, by event, activity and request, and shows the number of open exceptions.
+2. Choose **View orders**. Search by name, participant ID, UTR or offline reference, or open **Filters** to narrow by status, purpose, event and activity, participant ID or the date created.
+3. **Export** saves the listed orders as a CSV file: a download in the browser, or the share sheet on a phone.
+4. Open an order to see each payment attempt, any refunds and reversals, and a timeline of who did what.
+5. To withdraw an unpaid payment request, open it and choose **Cancel request**. You can add a reason.
+
+> 📸 **Screenshot:** Payments dashboard, order list and order details
+
 ### Manage people, files and messages
 
 Under **People**, use **Onboard user** to invite staff, **Enable / Disable user** to control access, **Modify user** to update an account, and **Delete user** only when removal is intended. Use **Tour assignments** to give staff the right tour, event and stage access. Under **Tour setup**, **Rider profiles** determines which rider details are collected and visible; restricted details are hidden from unauthorized users. **Artifacts** manages tour files and available ride-specific files (view only for a cancelled tour). Under **Notifications**, **Announce**, **Send reminders** and **Notification rules** manage outgoing messages. Check the inbox for messages addressed to you.
@@ -75,6 +85,8 @@ Under **People**, use **Onboard user** to invite staff, **Enable / Disable user*
 > 📸 **Screenshot:** Tour setup, user onboarding and announcements
 
 ## Super User
+
+Where payments are set up and switched on, **Payments dashboard** lets you follow them: totals, orders, order details and CSV export, as described under **Follow payments**. You cannot cancel requests or change payment settings.
 
 Use **Ride Day** for progress and permitted check-ins, and **Define / Update tour** to review tour information without changing it. In **Events**, manage occurrences and scan activities; use **Applicants** to review applications, record tour fees and allocate Rider IDs; use **Hotel definitions** for the tour's hotels and **Hotels** for room allocations. You may record **Rider exit**. You cannot edit ride definitions or status, event definitions, user assignments, artifacts or outgoing notification rules and announcements; ask an Administrator for those changes.
 

@@ -66,6 +66,9 @@ import NotificationAnnounceScreen from '../screens/admin/NotificationAnnounceScr
 import NotificationRulesScreen from '../screens/admin/NotificationRulesScreen';
 import NotificationRemindersScreen from '../screens/admin/NotificationRemindersScreen';
 import PaymentSettingsScreen from '../screens/payments/PaymentSettingsScreen';
+import PaymentsDashboardScreen from '../screens/payments/PaymentsDashboardScreen';
+import PaymentOrdersScreen from '../screens/payments/PaymentOrdersScreen';
+import PaymentOrderDetailScreen from '../screens/payments/PaymentOrderDetailScreen';
 import { usePaymentsConfig } from '../context/PaymentsConfigContext';
 import { EventSessionProvider } from '../context/EventSessionContext';
 import { SyncStatusProvider } from '../context/SyncStatusContext';
@@ -290,6 +293,34 @@ function PaymentSettingsRoute({ navigation }: NativeStackScreenProps<AppStackPar
   return <PaymentSettingsScreen onClose={() => navigation.dispatch(goHomeAction())} />;
 }
 
+function PaymentsDashboardRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'PaymentsDashboard'>) {
+  return (
+    <PaymentsDashboardScreen
+      onClose={() => navigation.dispatch(goHomeAction())}
+      onViewOrders={() => navigation.navigate('PaymentOrders')}
+    />
+  );
+}
+
+function PaymentOrdersRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'PaymentOrders'>) {
+  return (
+    <PaymentOrdersScreen
+      onBack={() => navigation.goBack()}
+      onOpenOrder={(tourId, orderId) => navigation.navigate('PaymentOrderDetail', { tourId, orderId })}
+    />
+  );
+}
+
+function PaymentOrderDetailRoute({ navigation, route }: NativeStackScreenProps<AppStackParamList, 'PaymentOrderDetail'>) {
+  return (
+    <PaymentOrderDetailScreen
+      tourId={route.params.tourId}
+      orderId={route.params.orderId}
+      onBack={() => navigation.goBack()}
+    />
+  );
+}
+
 function AppStack() {
   const { user } = useAuth();
   const { access: payments } = usePaymentsConfig();
@@ -413,6 +444,10 @@ function AppStack() {
       {can(Permission.NOTIFICATION_MANAGE) && (
         <Stack.Screen name="NotificationReminders" component={NotificationRemindersRoute} />
       )}
+      {/* Gated on the permission, not the switch: a screen in use must not vanish. */}
+      {payments.view && <Stack.Screen name="PaymentsDashboard" component={PaymentsDashboardRoute} />}
+      {payments.view && <Stack.Screen name="PaymentOrders" component={PaymentOrdersRoute} />}
+      {payments.view && <Stack.Screen name="PaymentOrderDetail" component={PaymentOrderDetailRoute} />}
       {payments.settings && <Stack.Screen name="PaymentSettings" component={PaymentSettingsRoute} />}
     </Stack.Navigator>
   );

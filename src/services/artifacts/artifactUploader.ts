@@ -7,14 +7,9 @@
 
 import { Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+// The main 'expo-file-system' entry throws for these methods.
+import * as FileSystem from 'expo-file-system/legacy';
 import { logger } from '../../utils/logger';
-
-// FileSystemUploadType enum values (re-declared since not exported in main index)
-const FileSystemUploadType = {
-  BINARY_CONTENT: 0,
-  MULTIPART: 1,
-} as const;
 
 const TAG = 'ArtifactUploader';
 
@@ -270,7 +265,7 @@ async function uploadToPresignedUrlNative(
   try {
     const response = await FileSystem.uploadAsync(uploadUrl, file.uri, {
       httpMethod: 'PUT',
-      uploadType: FileSystemUploadType.BINARY_CONTENT,
+      uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
       headers: {
         'Content-Type': file.contentType,
       },
@@ -297,7 +292,7 @@ async function uploadToPresignedUrlNative(
     });
     throw new FileError(
       'UPLOAD_ERROR',
-      'Failed to upload file to S3 - ${file.name}',
+      `Failed to upload file to S3 - ${file.name}`,
       error,
     );
   }

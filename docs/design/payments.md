@@ -13,7 +13,7 @@ This app holds only the **Payment Foundation** screens. It has no Payment Integr
 | API base URL, types, permissions, API adapter, money and idempotency helpers | Built (M1) |
 | Payments configuration, Payments group, settings and merchant, per-tour enable | Built (M2) |
 | Activity payment fields in the event editor | Built (M3) |
-| Dashboard, orders and order details | Planned (M4) |
+| Dashboard, orders and order details | Built (M4) |
 | Offline payments, requests and reminders | Planned (M5) |
 | Refunds and exceptions | Planned (M6) |
 | Reconciliation and bank upload | Planned (M7) |
@@ -31,6 +31,8 @@ Sections about planned parts describe the agreed design, not working screens.
 | `src/context/PaymentsConfigContext.tsx` | Platform configuration and the user's access |
 | `src/utils/paymentVisibility.ts` | Who sees and does what |
 | `src/utils/paymentSettingsForm.ts` | Settings and merchant validation |
+| `src/utils/paymentPresentation.ts` | Labels, timeline lines, order filters, dashboard grouping |
+| `src/utils/csvExport.ts` | CSV download (web) or share sheet (mobile) |
 | `src/utils/money.ts`, `src/utils/idempotency.ts` | Rupee and paise conversion; idempotency keys |
 | `src/screens/payments/`, `src/components/payments/` | Screens and components |
 
@@ -71,6 +73,7 @@ It holds `isConfigured`, `enabled`, `mode`, `merchantDisplayName` and the user's
 | Item | Shown with | While payments are off |
 | --- | --- | --- |
 | Dashboard and Exceptions modules | `VIEW_PAYMENTS` | Hidden |
+| Order list and order details | `VIEW_PAYMENTS` | Available (`access.view`) |
 | Requests module | `MANAGE_PAYMENTS` | Hidden |
 | Reconciliation module | `RECONCILE_PAYMENTS` | Hidden |
 | Payment settings module | `MANAGE_PAYMENTS` | Shown, to switch payments on |
@@ -131,9 +134,14 @@ flowchart TD
 - **Lock:** per activity, from `paymentLockedActivityIds`; other activities stay editable. The stored block is sent back unchanged. On `409 PAYMENT_LOCKED` the lock and locked payment settings are reloaded and other unsaved edits are kept.
 - A switched-off payment sends no block. Occurrence overrides show and send no payment fields.
 
-### Dashboard and orders (M4)
+### Dashboard and orders
 
-Totals for the tour by activity and request, and the open exception count. The order list filters, searches, pages and exports CSV (web download, mobile share). Order details show attempts, refunds, reversals and the timeline; unknown timeline types are shown as they are.
+The routes are gated on `access.view`, not on the switch, so a screen in use does not disappear when the configuration cannot be reloaded. Only the module tile follows the switch.
+
+- **`PaymentsDashboardScreen`** (module): for the selected tour, `GET …/payments/summary` gives the totals, the rows by activity (grouped under their event, with an event total) and by request title, and the open exception count. Event names come from the events list. **View orders** opens the list.
+- **`PaymentOrdersScreen`**: status (the stored status), purpose, event and activity, participant ID, created dates and search. Chips apply at once; typed values apply on **Search** or **Apply**. The event and activity choices are the activities that have orders, from the summary. 50 orders per page with **Load more**. **Export** sends the applied filters to `GET …/payments/export`: a download on web, the share sheet (`expo-sharing`) on mobile. `expo-sharing` is loaded only on export, so an installed app without its native module still runs and reports that the export failed.
+- **`PaymentOrderDetailScreen`**: amounts, flags, participant, attempts, refunds, reversals and `PaymentTimeline`. Staff are named from the app user directory; unknown actors, timeline types and codes are shown as they are.
+- **Actions:** **Cancel request** (`MANAGE_PAYMENTS`, `OPEN` requests only, optional reason), also while payments are off. **Record offline payment** (M5) and **Refund** (M6) are added here with their dialogs. The exception count links to the exception list from M6.
 
 ### Offline payments, requests and reminders (M5)
 
