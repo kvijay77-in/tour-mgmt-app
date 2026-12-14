@@ -85,6 +85,15 @@ describe('paymentsApi', () => {
     );
   });
 
+  it('does not retry a refund retry', async () => {
+    await paymentsApi.retryRefund(TOUR, 'ord_1', 'rfd_1');
+    expect(apiClient.post).toHaveBeenCalledWith(
+      `${TOUR_PATH}/orders/ord_1/refunds/rfd_1/retry`,
+      undefined,
+      expect.objectContaining({ api: 'payments', maxRetries: 0 }),
+    );
+  });
+
   it('does not retry a reminder', async () => {
     await paymentsApi.sendPaymentReminder(TOUR, { orderIds: ['ord_1'] });
     expect(apiClient.post).toHaveBeenCalledWith(

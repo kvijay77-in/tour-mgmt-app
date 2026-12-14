@@ -15,7 +15,7 @@ This app holds only the **Payment Foundation** screens. It has no Payment Integr
 | Activity payment fields in the event editor | Built (M3) |
 | Dashboard, orders and order details | Built (M4) |
 | Offline payments, requests and reminders | Built (M5) |
-| Refunds and exceptions | Planned (M6) |
+| Refunds and exceptions | Built (M6) |
 | Reconciliation and bank upload | Planned (M7) |
 | Paid badges, scan exclusion, notification targets | Planned (M8) |
 | Email fields on notification rules | Planned (M9) |
@@ -35,6 +35,7 @@ Sections about planned parts describe the agreed design, not working screens.
 | `src/utils/csvExport.ts` | CSV download (web) or share sheet (mobile) |
 | `src/utils/offlinePayment.ts` | What can be paid offline, the form and the request |
 | `src/utils/paymentRequests.ts` | Request form, grouping and reminders |
+| `src/utils/refunds.ts`, `src/utils/paymentExceptions.ts` | Refund rules and form; exception labels and actions |
 | `src/utils/money.ts`, `src/utils/idempotency.ts` | Rupee and paise conversion; idempotency keys |
 | `src/screens/payments/`, `src/components/payments/` | Screens and components |
 
@@ -143,7 +144,7 @@ The routes are gated on `access.view`, not on the switch, so a screen in use doe
 - **`PaymentsDashboardScreen`** (module): for the selected tour, `GET …/payments/summary` gives the totals, the rows by activity (grouped under their event, with an event total) and by request title, and the open exception count. Event names come from the events list. **View orders** opens the list.
 - **`PaymentOrdersScreen`**: status (the stored status), purpose, event and activity, participant ID, created dates and search. Chips apply at once; typed values apply on **Search** or **Apply**. The event and activity choices are the activities that have orders, from the summary. 50 orders per page with **Load more**. **Export** sends the applied filters to `GET …/payments/export`: a download on web, the share sheet (`expo-sharing`) on mobile. `expo-sharing` is loaded only on export, so an installed app without its native module still runs and reports that the export failed.
 - **`PaymentOrderDetailScreen`**: amounts, flags, participant, attempts, refunds, reversals and `PaymentTimeline`. Staff are named from the app user directory; unknown actors, timeline types and codes are shown as they are.
-- **Actions:** **Cancel request** (`MANAGE_PAYMENTS`, `OPEN` requests only, optional reason), also while payments are off. **Record offline payment** for a request (see below). **Refund** (M6) is added here with its dialog. The exception count links to the exception list from M6.
+- **Actions:** **Cancel request** (`MANAGE_PAYMENTS`, `OPEN` requests only, optional reason), also while payments are off. **Record offline payment** for a request (see below). **Refund** and **Retry refund** (see below). The exception count opens the exception list for the tour.
 
 ### Offline payments
 
@@ -176,9 +177,13 @@ sequenceDiagram
 - **`PaymentRequestCreateScreen`** (pushed screen; the form clears when the tour changes): up to 200 tour riders or applicants, title, amount, expiry date and notes. A request is payable until the end of that date on the device. The confirmation shows the total. **New** is offered on `OPEN`, `ACTIVE` and `COMPLETED` tours while payments are on.
 - **Reminders:** per request title (its open, unexpired orders), and per priced activity (`{ eventId, activityId }`; the backend picks who can pay today). A reminder is sent once per confirmation and is never retried, as each call sends a new message.
 
-### Refunds and exceptions (M6)
+### Refunds
 
-A refund needs an amount up to what remains, and a reason. It never changes the activity record or applicant status.
+`RefundDialog` on the order details (`REFUND_PAYMENTS`, also while payments are off) takes the amount, how the money is returned, a reference for a refund made outside the gateway, and a reason. A confirmation shows the amount in figures and words. It never changes the activity record or applicant status.
+
+- **What can be refunded** is worked out per successful payment (`refundableAttempts`): the order amount less its successful and pending refunds. Failed refunds do not count. A duplicate payment is offered separately, and the chosen `attemptId` is always sent.
+- **Idempotency:** one key per confirmed refund. When no answer arrives, the dialog stays on the confirmation so the same request and key can be sent again.
+- **Retry:** a `FAILED` gateway refund is retried from the order or its exception. The endpoint takes no key, so it is sent once.
 
 ```mermaid
 flowchart TD
@@ -194,7 +199,13 @@ flowchart TD
   F -->|Yes| T[Retry from order or exceptions]
 ```
 
-One exception list covers unknown and duplicate payments, late completions, failed refunds, reversals, settlement mismatches and unmatched bank lines. Cases are resolved with a note, which moves no money.
+### Exceptions
+
+`PaymentExceptionsScreen` lists cases across tours, open or resolved, filtered by tour and type, 50 per page. It is opened as a module (all tours) or from the dashboard count (that tour, with a back arrow). One list covers unknown and duplicate payments, late completions, failed refunds, reversals, settlement mismatches and unmatched bank lines; unmatched bank lines appear only to users who reconcile, when no tour is chosen.
+
+- **Open order** where the case has one. Links to the bank line and settlement are added with those screens (M7); until then their references are shown.
+- **Resolve** (`MANAGE_PAYMENTS`) records a note and moves no money.
+- **Retry refund** (`REFUND_PAYMENTS`) on an open failed refund. The case stays open until resolved.
 
 ### Reconciliation (M7)
 

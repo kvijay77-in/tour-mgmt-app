@@ -44,6 +44,7 @@ const COLUMNS: { key: keyof PaymentTotals; label: string }[] = [
 interface Props {
   onClose: () => void;
   onViewOrders: () => void;
+  onViewExceptions: (tourId: string) => void;
 }
 
 function TotalsRow({ name, totals, isDesktop, strong, indented }: {
@@ -85,7 +86,7 @@ function TableHeader({ first }: { first: string }) {
   );
 }
 
-export default function PaymentsDashboardScreen({ onClose, onViewOrders }: Props) {
+export default function PaymentsDashboardScreen({ onClose, onViewOrders, onViewExceptions }: Props) {
   const { width } = useWindowDimensions();
   const isDesktop = width >= DESKTOP_MIN_WIDTH;
   const { tour } = useTour();
@@ -176,10 +177,16 @@ export default function PaymentsDashboardScreen({ onClose, onViewOrders }: Props
                   <Text style={styles.tileValue}>{formatPaise(summary.totals[column.key])}</Text>
                 </View>
               ))}
-              <View style={[styles.tile, summary.openExceptions > 0 && styles.tileAlert]}>
+              <TouchableOpacity
+                accessibilityLabel={`Open exceptions: ${summary.openExceptions}. View them.`}
+                accessibilityRole="button"
+                onPress={() => onViewExceptions(summary.tourId)}
+                style={[styles.tile, summary.openExceptions > 0 && styles.tileAlert]}
+              >
                 <Text style={styles.muted}>Open exceptions</Text>
                 <Text style={styles.tileValue}>{summary.openExceptions}</Text>
-              </View>
+                <Text style={styles.link}>View</Text>
+              </TouchableOpacity>
             </View>
 
             <TouchableOpacity accessibilityRole="button" onPress={onViewOrders} style={styles.button}>
@@ -232,6 +239,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   tileAlert: { borderColor: COLORS.danger },
+  link: { color: COLORS.primary, fontSize: 12, fontWeight: '700' },
   tileValue: { color: COLORS.textPrimary, fontSize: 18, fontWeight: '700', marginTop: 2 },
   button: {
     alignItems: 'center',

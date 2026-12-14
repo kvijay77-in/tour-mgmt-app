@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { formatPaise, rupeesToPaise } from '../money';
+import { formatPaise, paiseInWords, rupeesToPaise } from '../money';
 
 describe('rupeesToPaise', () => {
   it.each([
@@ -37,5 +37,18 @@ describe('formatPaise', () => {
     [-150000, '-₹1,500.00'],
   ])('formats %i', (paise, text) => {
     expect(formatPaise(paise)).toBe(text);
+  });
+});
+
+describe('paiseInWords', () => {
+  it.each([
+    [100, 'Rupees one only'],
+    [150050, 'Rupees one thousand five hundred and fifty paise only'],
+    [12345678, 'Rupees one lakh twenty-three thousand four hundred fifty-six and seventy-eight paise only'],
+    [2_50_00_000_00, 'Rupees two crore fifty lakh only'],
+    [50, 'Fifty paise only'],
+    [0, 'Rupees zero only'],
+  ])('writes %d', (paise, words) => {
+    expect(paiseInWords(paise)).toBe(words);
   });
 });

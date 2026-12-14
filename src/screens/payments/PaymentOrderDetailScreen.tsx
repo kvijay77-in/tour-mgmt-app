@@ -1,7 +1,8 @@
 /**
  * One payment order (VIEW_PAYMENTS): participant, purpose, amounts, flags,
  * attempts, refunds, reversals and the timeline. With MANAGE_PAYMENTS an unpaid
- * request can be cancelled or recorded as paid offline. Online-only.
+ * request can be cancelled or recorded as paid offline; with REFUND_PAYMENTS a
+ * payment can be refunded and a failed refund retried. Online-only.
  * See docs/design/payments.md § Dashboard and orders.
  */
 
@@ -20,6 +21,8 @@ import ScreenHeader, { HeaderIconButton } from '../../components/common/ScreenHe
 import StatusBanner from '../../components/events/StatusBanner';
 import CancelRequestDialog, { CancelResult } from '../../components/payments/CancelRequestDialog';
 import OfflinePaymentDialog from '../../components/payments/OfflinePaymentDialog';
+import RefundDialog from '../../components/payments/RefundDialog';
+import RetryRefundDialog from '../../components/payments/RetryRefundDialog';
 import PaymentStatusBadge from '../../components/payments/PaymentStatusBadge';
 import PaymentTimeline from '../../components/payments/PaymentTimeline';
 import { COLORS } from '../../constants/colors';
@@ -28,7 +31,7 @@ import { useOffline } from '../../context/OfflineContext';
 import { usePaymentsConfig, useRefreshPaymentsConfigOnFocus } from '../../context/PaymentsConfigContext';
 import { describeUnexpectedEventError, listEvents } from '../../services/api/eventsApi';
 import { getPaymentOrder } from '../../services/api/paymentsApi';
-import type { PaymentOrderDetail } from '../../types/payments';
+import type { PaymentOrderDetail, PaymentRefund } from '../../types/payments';
 import { logger } from '../../utils/logger';
 import { formatPaise } from '../../utils/money';
 import { canRecordRequestPayment } from '../../utils/offlinePayment';
@@ -46,6 +49,7 @@ import {
   REFUND_MODE_LABELS,
   REFUND_STATUS_LABELS,
 } from '../../utils/paymentPresentation';
+import { canRefund, canRetryRefund } from '../../utils/refunds';
 
 const TAG = 'PaymentOrderDetailScreen';
 
@@ -77,6 +81,8 @@ export default function PaymentOrderDetailScreen({ tourId, orderId, onBack }: Pr
   const [notice, setNotice] = useState<CancelResult | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [isRefunding, setIsRefunding] = useState(false);
+  const [retrying, setRetrying] = useState<PaymentRefund | null>(null);
   const requestId = useRef(0);
 
   useRefreshPaymentsConfigOnFocus();
@@ -170,6 +176,16 @@ export default function PaymentOrderDetailScreen({ tourId, orderId, onBack }: Pr
                 <Fact label="Order ID" value={order.orderId} />
               </View>
               <View style={styles.actions}>
+                {canRefund(order, access) ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    disabled={isOffline}
+                    onPress={() => setIsRefunding(true)}
+                    style={[styles.button, isOffline && styles.disabled]}
+                  >
+                    <Text style={styles.buttonText}>Refund</Text>
+                  </TouchableOpacity>
+                ) : null}
                 {canRecordRequestPayment(order, access) ? (
                   <TouchableOpacity
                     accessibilityRole="button"
@@ -226,6 +242,16 @@ export default function PaymentOrderDetailScreen({ tourId, orderId, onBack }: Pr
                   <Fact label="Requested by" value={refund.requestedBy ? actorLabel(refund.requestedBy, order, staffName) : null} />
                   <Fact label="Created" value={formatDateTime(refund.createdAt)} />
                 </View>
+                {canRetryRefund(refund, access) ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    disabled={isOffline}
+                    onPress={() => setRetrying(refund)}
+                    style={[styles.button, styles.startAligned, isOffline && styles.disabled]}
+                  >
+                    <Text style={styles.buttonText}>Retry refund</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
             ))}
 
@@ -251,6 +277,21 @@ export default function PaymentOrderDetailScreen({ tourId, orderId, onBack }: Pr
           onClose={() => setIsCancelling(false)}
           onFinished={(result) => {
             setIsCancelling(false);
+            setNotice(result);
+            void load();
+          }}
+        />
+      ) : null}
+      {order && isRefunding ? (
+        <RefundDialog order={order} onChanged={() => void load()} onClose={() => setIsRefunding(false)} />
+      ) : null}
+      {retrying ? (
+        <RetryRefundDialog
+          refund={{ tourId, orderId, refundId: retrying.refundId }}
+          amountPaise={retrying.amountPaise}
+          onClose={() => setRetrying(null)}
+          onFinished={(result) => {
+            setRetrying(null);
             setNotice(result);
             void load();
           }}
@@ -294,6 +335,7 @@ const styles = StyleSheet.create({
   value: { color: COLORS.textPrimary, fontSize: 14 },
   muted: { color: COLORS.textSecondary, fontSize: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  startAligned: { alignSelf: 'flex-start' },
   button: {
     alignItems: 'center',
     backgroundColor: COLORS.primary,

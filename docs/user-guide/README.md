@@ -103,6 +103,22 @@ If creating requests fails part way, press **Create** again on the same form wit
 
 > 📸 **Screenshot:** Payment requests and the new request form
 
+### Refund a payment
+
+1. Open the order and choose **Refund**. If it was paid twice, pick which payment to refund.
+2. Enter the amount, up to what is shown as left. Choose **Through the gateway** (UPI payments only) or **Outside the gateway** when you return the money yourself, with its UTR or receipt number. Enter a reason.
+3. Check the amount in words and choose **Confirm refund**. If the app reports no answer, choose **Confirm refund** again there; it will not refund twice.
+
+A gateway refund shows as **Pending** until the gateway confirms it. If it fails, choose **Retry refund**. A refund does not change the participant's status or activity record; do that separately if needed. Withdrawing an applicant does not refund them.
+
+> 📸 **Screenshot:** Refund dialog and confirmation
+
+### Work through payment exceptions
+
+**Payment exceptions** lists cases that need you, such as a duplicate payment or a failed refund, with what to do about each. Open it from Home for all tours, or tap **Open exceptions** on the dashboard for one tour. Use **Filters** to narrow by tour or type. Choose **Open order** to see the payment, **Retry refund** where one failed, and **Resolve** with a note once the case is dealt with. Resolving moves no money. Switch to **Resolved** to see past cases.
+
+> 📸 **Screenshot:** Payment exceptions
+
 ### Manage people, files and messages
 
 Under **People**, use **Onboard user** to invite staff, **Enable / Disable user** to control access, **Modify user** to update an account, and **Delete user** only when removal is intended. Use **Tour assignments** to give staff the right tour, event and stage access. Under **Tour setup**, **Rider profiles** determines which rider details are collected and visible; restricted details are hidden from unauthorized users. **Artifacts** manages tour files and available ride-specific files (view only for a cancelled tour). Under **Notifications**, **Announce**, **Send reminders** and **Notification rules** manage outgoing messages. Check the inbox for messages addressed to you.
@@ -111,7 +127,7 @@ Under **People**, use **Onboard user** to invite staff, **Enable / Disable user*
 
 ## Super User
 
-Where payments are set up and switched on, **Payments dashboard** lets you follow them: totals, orders, order details and CSV export, as described under **Follow payments**. You cannot cancel requests or change payment settings.
+Where payments are set up and switched on, **Payments dashboard** lets you follow them: totals, orders, order details and CSV export, as described under **Follow payments**, and **Payment exceptions** lets you view cases. You cannot refund, resolve exceptions, cancel requests or change payment settings.
 
 Use **Ride Day** for progress and permitted check-ins, and **Define / Update tour** to review tour information without changing it. In **Events**, manage occurrences and scan activities; use **Applicants** to review applications, record tour fees and allocate Rider IDs; use **Hotel definitions** for the tour's hotels and **Hotels** for room allocations. You may record **Rider exit**. You cannot edit ride definitions or status, event definitions, user assignments, artifacts or outgoing notification rules and announcements; ask an Administrator for those changes.
 

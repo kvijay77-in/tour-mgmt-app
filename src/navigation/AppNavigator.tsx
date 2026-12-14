@@ -71,6 +71,7 @@ import PaymentOrdersScreen from '../screens/payments/PaymentOrdersScreen';
 import PaymentOrderDetailScreen from '../screens/payments/PaymentOrderDetailScreen';
 import PaymentRequestsScreen from '../screens/payments/PaymentRequestsScreen';
 import PaymentRequestCreateScreen from '../screens/payments/PaymentRequestCreateScreen';
+import PaymentExceptionsScreen from '../screens/payments/PaymentExceptionsScreen';
 import { usePaymentsConfig } from '../context/PaymentsConfigContext';
 import { EventSessionProvider } from '../context/EventSessionContext';
 import { SyncStatusProvider } from '../context/SyncStatusContext';
@@ -300,6 +301,7 @@ function PaymentsDashboardRoute({ navigation }: NativeStackScreenProps<AppStackP
     <PaymentsDashboardScreen
       onClose={() => navigation.dispatch(goHomeAction())}
       onViewOrders={() => navigation.navigate('PaymentOrders')}
+      onViewExceptions={(tourId) => navigation.navigate('PaymentExceptions', { tourId })}
     />
   );
 }
@@ -335,6 +337,19 @@ function PaymentRequestsRoute({ navigation }: NativeStackScreenProps<AppStackPar
 
 function PaymentRequestCreateRoute({ navigation }: NativeStackScreenProps<AppStackParamList, 'PaymentRequestCreate'>) {
   return <PaymentRequestCreateScreen onBack={() => navigation.goBack()} />;
+}
+
+function PaymentExceptionsRoute({ navigation, route }: NativeStackScreenProps<AppStackParamList, 'PaymentExceptions'>) {
+  const tourId = route.params?.tourId;
+  return (
+    <PaymentExceptionsScreen
+      initialTourId={tourId}
+      // Drilled down to from the dashboard, or opened as a module.
+      backIcon={tourId ? 'arrow-back' : 'home'}
+      onBack={() => (tourId ? navigation.goBack() : navigation.dispatch(goHomeAction()))}
+      onOpenOrder={(orderTourId, orderId) => navigation.navigate('PaymentOrderDetail', { tourId: orderTourId, orderId })}
+    />
+  );
 }
 
 function AppStack() {
@@ -464,6 +479,7 @@ function AppStack() {
       {payments.view && <Stack.Screen name="PaymentsDashboard" component={PaymentsDashboardRoute} />}
       {payments.view && <Stack.Screen name="PaymentOrders" component={PaymentOrdersRoute} />}
       {payments.view && <Stack.Screen name="PaymentOrderDetail" component={PaymentOrderDetailRoute} />}
+      {payments.view && <Stack.Screen name="PaymentExceptions" component={PaymentExceptionsRoute} />}
       {payments.manage && <Stack.Screen name="PaymentRequests" component={PaymentRequestsRoute} />}
       {payments.manage && <Stack.Screen name="PaymentRequestCreate" component={PaymentRequestCreateRoute} />}
       {payments.settings && <Stack.Screen name="PaymentSettings" component={PaymentSettingsRoute} />}

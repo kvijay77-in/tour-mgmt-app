@@ -23,3 +23,33 @@ export function formatPaise(paise: number): string {
   const grouped = head ? `${head},${rupees.slice(-3)}` : rupees;
   return `${paise < 0 ? '-' : ''}₹${grouped}.${digits.slice(-2)}`;
 }
+
+const ONES = [
+  '', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
+];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+/** Words for a whole number in the Indian system (lakh, crore). */
+function numberInWords(value: number): string {
+  if (value < 20) return ONES[value];
+  if (value < 100) return [TENS[Math.floor(value / 10)], ONES[value % 10]].filter(Boolean).join('-');
+  for (const [size, name] of [[10_000_000, 'crore'], [100_000, 'lakh'], [1000, 'thousand'], [100, 'hundred']] as const) {
+    if (value >= size) {
+      return [numberInWords(Math.floor(value / size)), name, numberInWords(value % size)].filter(Boolean).join(' ');
+    }
+  }
+  return '';
+}
+
+/** e.g. 150050 → "Rupees one thousand five hundred and fifty paise only", to confirm an amount. */
+export function paiseInWords(paise: number): string {
+  const total = Math.abs(Math.trunc(paise));
+  const rupees = Math.floor(total / 100);
+  const fraction = total % 100;
+  const parts = [
+    rupees > 0 || fraction === 0 ? `rupees ${numberInWords(rupees) || 'zero'}` : '',
+    fraction > 0 ? `${numberInWords(fraction)} paise` : '',
+  ].filter(Boolean).join(' and ');
+  return `${parts.charAt(0).toUpperCase()}${parts.slice(1)} only`;
+}

@@ -256,12 +256,13 @@ export function createRefund(
   return post(`${orderPath(tourId, orderId)}/refunds`, body, idempotent(idempotencyKey));
 }
 
+/** Single attempt: the endpoint takes no key, so a lost answer is checked on the order. */
 export function retryRefund(
   tourId: string,
   orderId: string,
   refundId: string,
 ): Promise<PaymentApiOutcome<{ refund: PaymentRefund }>> {
-  return post(`${orderPath(tourId, orderId)}/refunds/${enc(refundId)}/retry`);
+  return post(`${orderPath(tourId, orderId)}/refunds/${enc(refundId)}/retry`, undefined, { maxRetries: 0 });
 }
 
 // ---------------------------------------------------------------------------

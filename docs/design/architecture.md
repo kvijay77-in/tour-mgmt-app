@@ -37,6 +37,9 @@ flowchart LR
   H --> PE[People]
   H --> NO[Notifications]
   PAY --> PD[Payments dashboard]
+  PAY --> PE2[Payment exceptions]
+  PD --> PE2
+  PE2 --> POD
   PD --> PO[Payment orders]
   PO --> POD[Order details]
   PAY --> PR[Payment requests]

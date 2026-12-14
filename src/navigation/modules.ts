@@ -134,6 +134,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
         title: 'Payment exceptions',
         icon: 'report-problem',
         isVisible: (_user, payments) => payments.exceptions,
+        getTarget: () => ({ route: 'PaymentExceptions', params: undefined }),
       },
       {
         id: 'payment-reconciliation',
