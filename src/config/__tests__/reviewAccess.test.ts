@@ -32,6 +32,8 @@ describe('review backend routing', () => {
     process.env.EXPO_PUBLIC_REVIEW_AWS_USER_POOL_ID = 'ap-south-1_review';
     process.env.EXPO_PUBLIC_REVIEW_AWS_USER_POOL_WEB_CLIENT_ID = 'review-client';
     process.env.EXPO_PUBLIC_REVIEW_TOUR_DATA_API_BASE_URL = 'https://review.example.com';
+    process.env.EXPO_PUBLIC_PAYMENTS_API_BASE_URL = 'https://pay.example.com';
+    process.env.EXPO_PUBLIC_REVIEW_PAYMENTS_API_BASE_URL = 'https://pay-review.example.com';
     getStoredFlag.mockResolvedValue(null);
     setStoredFlag.mockResolvedValue(undefined);
     deleteStoredFlag.mockResolvedValue(undefined);
@@ -52,6 +54,20 @@ describe('review backend routing', () => {
       userPoolClientId: 'review-client',
     }));
     expect(setApiBaseUrl).toHaveBeenCalledWith('https://review.example.com');
+  });
+
+  it('switches the payments URL with the backend', () => {
+    routeBackendForLogin('reviewer@example.com');
+    expect(setApiBaseUrl).toHaveBeenCalledWith('https://pay-review.example.com', 'payments');
+
+    routeBackendForLogin('someone@example.com');
+    expect(setApiBaseUrl).toHaveBeenLastCalledWith('https://pay.example.com', 'payments');
+  });
+
+  it('clears the payments URL for the reviewer when no review payments URL is set', () => {
+    delete process.env.EXPO_PUBLIC_REVIEW_PAYMENTS_API_BASE_URL;
+    expect(routeBackendForLogin('reviewer@example.com')).toBe(true);
+    expect(setApiBaseUrl).toHaveBeenCalledWith('', 'payments');
   });
 
   it('restores the review backend before session checks when the flag is set', async () => {

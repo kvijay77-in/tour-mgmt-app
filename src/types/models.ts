@@ -161,6 +161,9 @@ export interface Tour {
   /** Timestamp when tour was archived */
   archivedAt?: string;
 
+  /** Whether online payments are on for this tour (set through the Payments API) */
+  paymentsEnabled?: boolean;
+
   /** Created timestamp */
   createdAt: string;
 
@@ -526,7 +529,8 @@ export enum ActivityOutcome {
   FLAGGED = 'FLAGGED',
 }
 
-export type EventRecordMethod = 'QR_SCAN' | 'MANUAL' | 'SELF_SERVICE';
+/** PAYMENT marks an online payment; offline payments are MANUAL with a paymentOrderId. */
+export type EventRecordMethod = 'QR_SCAN' | 'MANUAL' | 'SELF_SERVICE' | 'PAYMENT';
 
 export enum BaggageStatus {
   ACTIVE = 'ACTIVE',
@@ -582,6 +586,15 @@ export type InputValue = string | boolean | string[];
 
 export type ActivityInputs = Record<string, InputValue>;
 
+/** Completing the activity by paying for it. The other fields apply only when enabled. */
+export interface ActivityPayment {
+  enabled: boolean;
+  amountPaise?: number;
+  description?: string;
+  /** APPLICANT events only */
+  onSuccessStatus?: ApplicantStatus | null;
+}
+
 export interface EventActivity {
   /** ACT-### identifier, unique within its event only */
   activityId: string;
@@ -608,6 +621,7 @@ export interface EventActivity {
   opensOn?: string | null;
   closesOn?: string | null;
   notifyOnRecordRuleId?: string | null;
+  payment?: ActivityPayment | null;
 }
 
 export interface EventDefinition {
@@ -633,6 +647,10 @@ export interface EventDefinition {
     reminderRuleId?: string;
   };
   activities: EventActivity[];
+  /** Read-only: set once any activity has a payment order */
+  paymentLockedAt?: string | null;
+  /** Read-only: activities whose payment block can no longer change */
+  paymentLockedActivityIds?: string[] | null;
   createdAt?: string;
   updatedAt?: string;
   updatedBy?: string;
@@ -722,6 +740,9 @@ export interface EventActivityRecord {
   statusBefore?: ApplicantStatus | null;
   statusAfter?: ApplicantStatus | null;
   allocatedRiderId?: string | null;
+  /** Set on records created by an online or offline payment; they cannot be cancelled */
+  paymentOrderId?: string | null;
+  lateCompletion?: boolean;
 }
 
 // ============================================================================
@@ -917,6 +938,12 @@ export enum Permission {
   MANAGE_APPLICANTS = 'MANAGE_APPLICANTS',
   /** Backend PERSONAL_CODE_MANAGE */
   MANAGE_PERSONAL_CODES = 'MANAGE_PERSONAL_CODES',
+
+  // Payments (backend PAYMENT_VIEW, PAYMENT_MANAGE, PAYMENT_REFUND, PAYMENT_RECONCILE)
+  VIEW_PAYMENTS = 'VIEW_PAYMENTS',
+  MANAGE_PAYMENTS = 'MANAGE_PAYMENTS',
+  REFUND_PAYMENTS = 'REFUND_PAYMENTS',
+  RECONCILE_PAYMENTS = 'RECONCILE_PAYMENTS',
 }
 
 /**

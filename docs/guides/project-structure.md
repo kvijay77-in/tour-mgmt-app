@@ -27,7 +27,7 @@ src/
 │   ├── notifications/  Inbox
 │   └── settings/       Sync status and advanced settings
 ├── services/
-│   ├── api/            HTTP client and feature-specific adapters (tourUserApi.ts, applicantsApi.ts, adminProfilesApi.ts, idSequenceApi.ts)
+│   ├── api/            HTTP client and feature-specific adapters (tourUserApi.ts, applicantsApi.ts, adminProfilesApi.ts, idSequenceApi.ts, paymentsApi.ts for the separate Payments API)
 │   ├── auth/           Authentication and offline credential policy
 │   ├── config/         Organizer configuration and local settings
 │   ├── database/       Mobile stores, web adapter and migrations
@@ -36,8 +36,8 @@ src/
 │   ├── push/           Push registration
 │   ├── riderProfile/   Profile configuration
 │   └── sync/           Outbound check-in and event delivery
-├── types/              Models and navigation types
-└── utils/              Permissions, validation, domain helpers (including eventRegistrations.ts, eventProgress.ts, eventEffects.ts, eventWindows.ts, applicantStatus.ts, applicantActions.ts, idFormat.ts, personalCode.ts, occurrenceQuickActions.ts, overrideRequest.ts) and logger
+├── types/              Models, payment types (payments.ts) and navigation types
+└── utils/              Permissions, validation, domain helpers (including eventRegistrations.ts, eventProgress.ts, eventEffects.ts, eventWindows.ts, applicantStatus.ts, applicantActions.ts, idFormat.ts, personalCode.ts, occurrenceQuickActions.ts, overrideRequest.ts, money.ts, idempotency.ts) and logger
 tools/                  backend-config.mjs (EAS/web backend values), setup-link generator, web.sh (web infra deploy and publish)
 infra/                  SAM hosting template (infra/web.yaml)
 Makefile                web-infra / web-publish targets

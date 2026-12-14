@@ -13,6 +13,7 @@ export class ApiError extends Error {
     message: string,
     public statusCode: number,
     public errorCode?: string,
+    public responseBody?: unknown,
   ) {
     super(message);
   }

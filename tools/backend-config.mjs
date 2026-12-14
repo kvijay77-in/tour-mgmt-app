@@ -37,7 +37,11 @@ const PRIMARY = [
 ];
 
 /** [EAS name, SSM leaf]; set when present in SSM, removed from EAS when absent. */
-const OPTIONAL = [['EXPO_PUBLIC_AWS_IDENTITY_POOL_ID', 'identity-pool-id']];
+const OPTIONAL = [
+  ['EXPO_PUBLIC_AWS_IDENTITY_POOL_ID', 'identity-pool-id'],
+  // Absent until the backend deploys payments; the app then hides the Payments module.
+  ['EXPO_PUBLIC_PAYMENTS_API_BASE_URL', 'payments-api-endpoint'],
+];
 
 const REVIEW_PREFIX = 'EXPO_PUBLIC_REVIEW_';
 const toReviewName = (name) => REVIEW_PREFIX + name.slice('EXPO_PUBLIC_'.length);

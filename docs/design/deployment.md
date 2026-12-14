@@ -1,6 +1,6 @@
 # Deployment design
 
-_Last updated: 2026-11-19_
+_Last updated: 2026-12-14_
 
 One manually started GitHub Actions workflow, [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml), deploys both clients. The mobile apps are built and submitted to the stores by EAS. The web app is a static `expo export` served from a private S3 bucket through CloudFront. Backend resources (Cognito, API, data, file storage) belong to [tour-data-api](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/guides/deployment.md), not this repository. Setup and operating steps are in the [deployment guide](../guides/deployment.md).
 
@@ -27,6 +27,7 @@ The backend publishes its public client values under `/tour-data-api/<env>/mgmt/
 
 - **Mobile.** [`tools/backend-config.mjs`](../../tools/backend-config.mjs) syncs the values into the EAS environment before each build and writes only what changed. Values are plaintext, because they ship inside the app. Each managed variable belongs to one EAS environment; a variable linked to several would change all of them when written, so the script splits it.
 - **Store reviewer routing.** The Production app routes the configured reviewer username to Dev, so a production mobile run also reads the dev values for the `EXPO_PUBLIC_REVIEW_*` variables. The Test app has no reviewer routing.
+- **Payments.** `payments-api-endpoint` is optional and maps to `EXPO_PUBLIC_PAYMENTS_API_BASE_URL` (and its reviewer twin). Until the backend publishes it, the variable stays unset.
 - **Web.** The same values are passed to the web export through an allow-list. A local publish reads them from SSM too, so no copy of the backend values is kept in a local file.
 
 ## Web hosting ownership
@@ -42,7 +43,7 @@ Content-hashed assets are uploaded first with `public, max-age=31536000, immutab
 
 ## Content Security Policy
 
-The response headers policy sends `Content-Security-Policy-Report-Only` by default (`CspMode=REPORT_ONLY`). Switch to `ENFORCE` through an infra update after QA confirms compatibility.
+The response headers policy sends `Content-Security-Policy-Report-Only` by default (`CspMode=REPORT_ONLY`). Switch to `ENFORCE` through an infra update after QA confirms compatibility. The `connect-src` directive must include the Payments Mgmt API origin and the payments data bucket origin (bank statement uploads) as well as the management API.
 
 ## Backend CORS contract
 

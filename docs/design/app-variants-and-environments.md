@@ -1,6 +1,6 @@
 # App variants and environments
 
-_Last updated: 2026-11-19_
+_Last updated: 2026-12-14_
 
 This design defines two independently installable store apps built from the same code. `APP_VARIANT` is selected at build time; it does not add an in-app environment switch. The Test app always uses the Dev EAS environment, while the Production app uses Production except for the existing, narrowly scoped store-reviewer route.
 
@@ -79,8 +79,9 @@ Configure app-specific values in the EAS environment; public `EXPO_PUBLIC_*` val
 | `EXPO_PUBLIC_AWS_USER_POOL_WEB_CLIENT_ID` | Dev | Prod |
 | `EXPO_PUBLIC_AWS_IDENTITY_POOL_ID` | Dev, if used | Prod, if used |
 | `EXPO_PUBLIC_TOUR_DATA_API_BASE_URL` | Dev | Prod |
+| `EXPO_PUBLIC_PAYMENTS_API_BASE_URL` | Dev, if published | Prod, if published |
 | `EXPO_PUBLIC_REVIEW_USERNAME` | Not set | Reviewer email |
-| `EXPO_PUBLIC_REVIEW_AWS_REGION`, `EXPO_PUBLIC_REVIEW_AWS_USER_POOL_ID`, `EXPO_PUBLIC_REVIEW_AWS_USER_POOL_WEB_CLIENT_ID`, `EXPO_PUBLIC_REVIEW_AWS_IDENTITY_POOL_ID`, `EXPO_PUBLIC_REVIEW_TOUR_DATA_API_BASE_URL` | Not set | Dev |
+| `EXPO_PUBLIC_REVIEW_AWS_REGION`, `EXPO_PUBLIC_REVIEW_AWS_USER_POOL_ID`, `EXPO_PUBLIC_REVIEW_AWS_USER_POOL_WEB_CLIENT_ID`, `EXPO_PUBLIC_REVIEW_AWS_IDENTITY_POOL_ID`, `EXPO_PUBLIC_REVIEW_TOUR_DATA_API_BASE_URL`, `EXPO_PUBLIC_REVIEW_PAYMENTS_API_BASE_URL` | Not set | Dev |
 | `GOOGLE_SERVICES_JSON` (file, sensitive) | Test Firebase `google-services.json` | Production Firebase `google-services.json` |
 
 Never define reviewer routing in `preview`: the Test app has no Production backend path. Keep service-account keys and Firebase files out of source control.

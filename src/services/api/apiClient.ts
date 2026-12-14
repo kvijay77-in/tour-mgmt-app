@@ -28,15 +28,29 @@ const TAG = 'ApiClient';
 // Configuration
 // ---------------------------------------------------------------------------
 
-/** Runtime-settable API base URL. Initialised from env var, overridden by OrgConfig at startup. */
-let _apiBaseUrl = process.env.EXPO_PUBLIC_TOUR_DATA_API_BASE_URL || '';
+/** Backend HTTP APIs: the main management API and the separate Payments Mgmt API. */
+export type ApiName = 'main' | 'payments';
 
 /**
- * Set the API base URL at runtime (called from App startup after loading OrgConfig).
+ * Runtime-settable base URLs, initialised from env vars. `main` is overridden by
+ * OrgConfig at startup; both are switched for the store reviewer (reviewAccess).
  */
-export function setApiBaseUrl(url: string): void {
-  _apiBaseUrl = url.replace(/\/+$/, '');
-  logger.info(TAG, `API base URL set to ${_apiBaseUrl}`);
+const _apiBaseUrls: Record<ApiName, string> = {
+  main: process.env.EXPO_PUBLIC_TOUR_DATA_API_BASE_URL || '',
+  payments: process.env.EXPO_PUBLIC_PAYMENTS_API_BASE_URL || '',
+};
+
+const BASE_URL_ENV_NAMES: Record<ApiName, string> = {
+  main: 'EXPO_PUBLIC_TOUR_DATA_API_BASE_URL',
+  payments: 'EXPO_PUBLIC_PAYMENTS_API_BASE_URL',
+};
+
+/**
+ * Set an API base URL at runtime (called from App startup after loading OrgConfig).
+ */
+export function setApiBaseUrl(url: string, api: ApiName = 'main'): void {
+  _apiBaseUrls[api] = url.replace(/\/+$/, '');
+  logger.info(TAG, `API base URL (${api}) set to ${_apiBaseUrls[api]}`);
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -56,7 +70,11 @@ function hasRequestBody(method: RequestMethod): boolean {
 // Types
 // ---------------------------------------------------------------------------
 
-interface RequestOptions {
+export interface RequestOptions {
+  /** Backend API to call (default `main`) */
+  api?: ApiName;
+  /** `text` returns a successful body as a string in `data` (CSV); errors stay JSON */
+  responseType?: 'json' | 'text';
   /** Query string parameters */
   params?: Record<string, string>;
   /** Additional headers */
@@ -184,15 +202,16 @@ export const setAuthInvalidatedCallback = (
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-function buildUrl(path: string, params?: Record<string, string>): string {
-  if (!_apiBaseUrl) {
+function buildUrl(api: ApiName, path: string, params?: Record<string, string>): string {
+  const baseUrl = _apiBaseUrls[api];
+  if (!baseUrl) {
     throw new ApiError(
-      'API base URL is not configured. Set EXPO_PUBLIC_TOUR_DATA_API_BASE_URL in your .env file, or enable mock mode with EXPO_PUBLIC_USE_MOCK_DATA=true.',
+      `API base URL is not configured. Set ${BASE_URL_ENV_NAMES[api]} in your .env file, or enable mock mode with EXPO_PUBLIC_USE_MOCK_DATA=true.`,
       0,
       'CONFIG_ERROR',
     );
   }
-  const base = _apiBaseUrl.replace(/\/+$/, '');
+  const base = baseUrl.replace(/\/+$/, '');
   const url = new URL(`${base}${path}`);
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
@@ -312,6 +331,8 @@ async function request<T>(
   options: RequestOptions = {},
 ): Promise<ApiResponse<T>> {
   const {
+    api = 'main',
+    responseType = 'json',
     params,
     headers: extraHeaders,
     signal,
@@ -321,7 +342,9 @@ async function request<T>(
     onResponseHeaders,
   } = options;
 
-  const readOnlyMessage = blockedWriteMessage(method, path, body);
+  // The Payments API applies its own tour-status rules (requests and refunds are
+  // allowed on completed tours), so the tour write guard covers the main API only.
+  const readOnlyMessage = api === 'main' ? blockedWriteMessage(method, path, body) : null;
   if (readOnlyMessage) {
     throw new ApiError(readOnlyMessage, 403, TOUR_READ_ONLY_ERROR_CODE);
   }
@@ -330,7 +353,7 @@ async function request<T>(
     throw new ApiError('You are offline. This action needs a connection.', 0, OFFLINE_ERROR_CODE);
   }
 
-  const url = buildUrl(path, params);
+  const url = buildUrl(api, path, params);
   const headers = await buildHeaders(extraHeaders);
   const debugMethod = shouldDebugMethod(method);
 
@@ -423,6 +446,12 @@ async function request<T>(
       if (response.status === 304) {
         onResponseHeaders?.(response.headers);
         return { success: true, timestamp: new Date().toISOString() };
+      }
+
+      if (response.ok && responseType === 'text') {
+        onResponseHeaders?.(response.headers);
+        const text = await response.text();
+        return { success: true, data: text as unknown as T, timestamp: new Date().toISOString() };
       }
 
       // Parse response body

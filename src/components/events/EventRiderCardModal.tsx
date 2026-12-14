@@ -40,6 +40,7 @@ const METHOD_LABELS: Record<EventRecordMethod, string> = {
   QR_SCAN: 'QR',
   MANUAL: 'Manual',
   SELF_SERVICE: 'Self',
+  PAYMENT: 'Paid',
 };
 
 function initialsOf(name?: string, riderId?: string): string {

@@ -1,6 +1,6 @@
 # Deployment
 
-_Last updated: 2026-11-19_
+_Last updated: 2026-12-14_
 
 [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) builds and deploys the mobile apps (EAS Build with store submission) and the web app (S3 and CloudFront). It runs only when started manually. The branch you run it on decides the environment.
 
@@ -163,7 +163,7 @@ Leave the production variables unset until then. A value starting with `<` also 
 - `APP_VARIANT`
 - `EXPO_PUBLIC_ENVIRONMENT`, `EXPO_PUBLIC_LOG_LEVEL`
 - `EXPO_PUBLIC_AWS_REGION`, `EXPO_PUBLIC_AWS_USER_POOL_ID`, `EXPO_PUBLIC_AWS_USER_POOL_WEB_CLIENT_ID`, `EXPO_PUBLIC_AWS_IDENTITY_POOL_ID`
-- `EXPO_PUBLIC_TOUR_DATA_API_BASE_URL`
+- `EXPO_PUBLIC_TOUR_DATA_API_BASE_URL`, `EXPO_PUBLIC_PAYMENTS_API_BASE_URL`
 - `WEB_AWS_ACCOUNT_ID`, `WEB_STACK_NAME`
 
 `WEB_DEV_ROLE_ARN` keeps its name.
@@ -216,8 +216,10 @@ Runs on the same branch queue behind each other and are never cancelled midway. 
 | `EXPO_PUBLIC_AWS_USER_POOL_WEB_CLIENT_ID` | `dev/mgmt/cognito-app-client-id` | `prod/mgmt/cognito-app-client-id` |
 | `EXPO_PUBLIC_TOUR_DATA_API_BASE_URL` | `dev/mgmt/api-endpoint` | `prod/mgmt/api-endpoint` |
 | `EXPO_PUBLIC_AWS_IDENTITY_POOL_ID` | `dev/mgmt/identity-pool-id` if present | `prod/mgmt/identity-pool-id` if present |
+| `EXPO_PUBLIC_PAYMENTS_API_BASE_URL` | `dev/mgmt/payments-api-endpoint` if present | `prod/mgmt/payments-api-endpoint` if present |
 | `EXPO_PUBLIC_REVIEW_AWS_REGION`, `_USER_POOL_ID`, `_USER_POOL_WEB_CLIENT_ID`, `_TOUR_DATA_API_BASE_URL` | Removed | Matching `dev/mgmt/*` value |
 | `EXPO_PUBLIC_REVIEW_AWS_IDENTITY_POOL_ID` | Removed | `dev/mgmt/identity-pool-id` if present |
+| `EXPO_PUBLIC_REVIEW_PAYMENTS_API_BASE_URL` | Removed | `dev/mgmt/payments-api-endpoint` if present |
 | `EXPO_PUBLIC_REVIEW_USERNAME` | Removed | GitHub variable `REVIEW_USERNAME` |
 
 Paths are shortened: `dev/mgmt/region` means `/tour-data-api/dev/mgmt/region`.
@@ -262,6 +264,8 @@ Verified results (dev, 2026-10-05):
 - Spot check: `curl -sI <SiteUrl>/` and `curl -sI <SiteUrl>/_expo/static/js/web/<hashed>.js`.
 
 ### CSP
+
+For payments, `connect-src` in `WEB_CSP` needs two more origins once the backend has deployed them: the Payments Mgmt API (the origin of `/tour-data-api/<env>/mgmt/payments-api-endpoint`) and the payments data bucket (the origin of the bank upload `uploadUrl`). Add them in `.env.web.<env>.local` and run `make web-infra`: dev first in report-only, then prod.
 
 The stack sends `Content-Security-Policy-Report-Only` while `WEB_CSP_MODE=REPORT_ONLY`. Once QA sees no violations, set `ENFORCE` in `.env.web.<env>.local` and run `make web-infra` again.
 

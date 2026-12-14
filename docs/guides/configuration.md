@@ -1,8 +1,10 @@
 # Configuration and setup links
 
-_Last updated: 2026-11-19_
+_Last updated: 2026-12-14_
 
 The repository root [`.env.example`](../../.env.example) lists local development fallback variables for organizer setup, authentication, the tour-data-api HTTP endpoint, optional mock data, logging and scan format. Copy it to an ignored `.env` for local development only. Store builds take backend and Firebase configuration from the EAS `preview` (Test) or `production` environment; do not commit populated environment files. `EXPO_PUBLIC_*` values are embedded in the app and **must never contain secrets**.
+
+Payments use their own API: `EXPO_PUBLIC_PAYMENTS_API_BASE_URL` (reviewer routing: `EXPO_PUBLIC_REVIEW_PAYMENTS_API_BASE_URL`). Setup links do not carry it; it always comes from the build environment.
 
 [`tools/setup-link-generator.html`](../../tools/setup-link-generator.html) assists an authorized organizer in preparing an invite setup link or QR. Keep generated links and configuration private; do not paste real configuration into documentation.
 

@@ -36,6 +36,10 @@ export const ADMINISTRATOR_ROLE: Role = {
     Permission.NOTIFICATION_MANAGE,
     Permission.MANAGE_APPLICANTS,
     Permission.MANAGE_PERSONAL_CODES,
+    Permission.VIEW_PAYMENTS,
+    Permission.MANAGE_PAYMENTS,
+    Permission.REFUND_PAYMENTS,
+    Permission.RECONCILE_PAYMENTS,
   ],
 };
 
@@ -60,6 +64,7 @@ export const SUPER_USER_ROLE: Role = {
     Permission.MANAGE_HOTEL_ALLOCATIONS,
     Permission.RIDER_EXIT,
     Permission.MANAGE_APPLICANTS,
+    Permission.VIEW_PAYMENTS,
   ],
 };
 

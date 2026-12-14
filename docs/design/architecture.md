@@ -1,10 +1,10 @@
 # Application architecture
 
-_Last updated: 2026-12-11_
+_Last updated: 2026-12-14_
 
 This repository is the Expo/React Native management client for mobile and web. `App.tsx` and the navigators assemble authentication, the home hub, Ride Day, Events, Hotels and the Tour setup, People and Notifications screens. EAS builds the same code as two store variants: Test (`com.tourmgmt.app.dev`, `tour-mgmt-app-dev`) and Production (`com.tourmgmt.app`, `tour-mgmt-app`). The Test variant is built from EAS `preview` values and connects to Dev; Production uses EAS `production` values, with the existing app-reviewer route to Dev. Web hosting and publication are separate from mobile delivery; see [deployment](deployment.md) and [app variants and environments](app-variants-and-environments.md).
 
-This repository owns the static web hosting and publication infrastructure, but not the application's backend infrastructure. [tour-data-api](https://github.com/kvijay77-in/tour-data-api) owns authentication, API, data and storage resources; the client obtains a session through Amplify Auth and makes HTTP requests through `src/services/api/apiClient.ts`. It never directly manages the backend data stores.
+This repository owns the static web hosting and publication infrastructure, but not the application's backend infrastructure. [tour-data-api](https://github.com/kvijay77-in/tour-data-api) owns authentication, API, data and storage resources; the client obtains a session through Amplify Auth and makes HTTP requests through `src/services/api/apiClient.ts`. Payments have their own base URL: `paymentsApi.ts` selects it per request, and the tour write guard does not apply to it because the Payments API enforces its own tour-status rules. It never directly manages the backend data stores.
 
 The web app is hosted as a private S3 bucket behind CloudFront, published by one shared script; see the [deployment design](deployment.md) and [guide](../guides/deployment.md).
 

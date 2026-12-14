@@ -108,6 +108,8 @@ function applyReviewBackend(): void {
   }
   configureAmplify(cfg);
   setApiBaseUrl(cfg.apiBaseUrl);
+  // Empty when unset, so the reviewer never reaches the primary payments API.
+  setApiBaseUrl(process.env.EXPO_PUBLIC_REVIEW_PAYMENTS_API_BASE_URL ?? '', 'payments');
   _activeBackend = 'review';
   logger.info(TAG, 'Switched to review (Dev) backend');
 }
@@ -141,6 +143,7 @@ function applyPrimaryBackend(): void {
   const cfg = _primaryConfig ?? getEnvPrimaryConfig();
   configureAmplify(cfg);
   setApiBaseUrl(cfg.apiBaseUrl);
+  setApiBaseUrl(process.env.EXPO_PUBLIC_PAYMENTS_API_BASE_URL ?? '', 'payments');
   _activeBackend = 'primary';
   logger.info(TAG, 'Restored primary backend');
 }
