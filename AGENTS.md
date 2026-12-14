@@ -85,7 +85,7 @@ These instructions are general for our interaction and MUST BE STRICTLY FOLLOWED
   | Drill-down, settings or inbox screen | Normal pushed screen | Default back arrow (`goBack()`) |
   | Short task you finish or cancel | `fullScreenModal` (slides up) | `backIcon="close"`, ✕ on the left |
 
-  Only Change password, Change tour and Upload hotel allocations are modals today. A new modal must meet the same "short task" test.
+  Only Change password, Change tour, and Upload hotel allocations and bank statement uploadare modals today. A new modal must meet the same "short task" test.
 - **New modules go in `src/navigation/modules.ts` only.** Put them in the right section: Operations, Tour setup, People or Notifications. Home tiles and the desktop sidebar both come from this list, so never hard-code tiles or menu items. Keep the visibility rule in line with the route's permission check in `AppNavigator.tsx`.
 - **Keep Home compact.** Don't change tile size or spacing per screen.
   - Tile titles should fit in 2 short lines (about 20 characters).
