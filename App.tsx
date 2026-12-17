@@ -15,9 +15,9 @@ import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
-import Constants from 'expo-constants';
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
-import TestBanner from './src/components/common/TestBanner';
+import EnvBanner from './src/components/common/EnvBanner';
+import { getAppVariant } from './src/config/appVariant';
 import { AuthProvider } from './src/context/AuthContext';
 import { OfflineProvider } from './src/context/OfflineContext';
 import { configureAmplify } from './src/config/amplify';
@@ -50,7 +50,7 @@ function logStartupConfiguration(apiBaseUrl: string): void {
   } catch {
     apiHost = 'invalid';
   }
-  const variant = Constants.expoConfig?.extra?.appVariant ?? 'production';
+  const variant = getAppVariant();
   logger.info(TAG, `Startup configuration: variant=${variant}, apiHost=${apiHost}`);
 }
 
@@ -155,7 +155,7 @@ export default function App() {
     <GestureHandlerRootView style={styles.gestureRoot}>
       <SafeAreaProvider>
         <View style={styles.appFrame}>
-          <TestBanner />
+          <EnvBanner />
           <ErrorBoundary>
             {content}
           </ErrorBoundary>

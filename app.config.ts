@@ -1,28 +1,55 @@
 import { ConfigContext, ExpoConfig } from 'expo/config';
 
-const VARIANT = process.env.APP_VARIANT === 'test' ? 'test' : 'production';
-const IS_TEST = VARIANT === 'test';
-const BASE_ID = 'com.tourmgmt.app';
-const BASE_NAME = 'Tour Mgmt';
-const BASE_SCHEME = 'tour-mgmt-app';
-const ID = IS_TEST ? `${BASE_ID}.dev` : BASE_ID;
+type Variant = 'dev' | 'test' | 'production';
+
+const VARIANTS: Record<Variant, { id: string; name: string; scheme: string; icon: string; adaptiveIcon: string }> = {
+  dev: {
+    id: 'com.tourmgmt.app.dev',
+    name: 'Tour Mgmt (Dev)',
+    scheme: 'tour-mgmt-app-dev',
+    icon: './assets/icon-dev.png',
+    adaptiveIcon: './assets/adaptive-icon-dev.png',
+  },
+  test: {
+    id: 'com.tourmgmt.app.test',
+    name: 'Tour Mgmt (Test)',
+    scheme: 'tour-mgmt-app-test',
+    icon: './assets/icon-test.png',
+    adaptiveIcon: './assets/adaptive-icon-test.png',
+  },
+  production: {
+    id: 'com.tourmgmt.app',
+    name: 'Tour Mgmt',
+    scheme: 'tour-mgmt-app',
+    icon: './assets/icon.png',
+    adaptiveIcon: './assets/adaptive-icon.png',
+  },
+};
+
+// dev when unset or empty; Production must be asked for explicitly. Unknown values fail.
+const raw = (process.env.APP_VARIANT ?? '').trim() || 'dev';
+if (!Object.prototype.hasOwnProperty.call(VARIANTS, raw)) {
+  throw new Error(`Unknown APP_VARIANT "${raw}"; expected dev, test or production`);
+}
+const VARIANT = raw as Variant;
+const V = VARIANTS[VARIANT];
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   slug: config.slug ?? 'tour-mgmt-app',
-  name: IS_TEST ? `${BASE_NAME} (Test)` : BASE_NAME,
-  scheme: IS_TEST ? `${BASE_SCHEME}-dev` : BASE_SCHEME,
-  icon: IS_TEST ? './assets/icon-test.png' : './assets/icon.png',
+  name: V.name,
+  scheme: V.scheme,
+  icon: V.icon,
   ios: {
     ...config.ios,
-    bundleIdentifier: ID,
+    bundleIdentifier: V.id,
   },
   android: {
     ...config.android,
-    package: ID,
+    package: V.id,
     adaptiveIcon: {
       ...config.android?.adaptiveIcon,
-      foregroundImage: IS_TEST ? './assets/adaptive-icon-test.png' : './assets/adaptive-icon.png',
+      foregroundImage: V.adaptiveIcon,
     },
     ...(process.env.GOOGLE_SERVICES_JSON
       ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }

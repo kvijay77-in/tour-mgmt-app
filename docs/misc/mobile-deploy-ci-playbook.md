@@ -2,6 +2,8 @@
 
 _Last updated: 2026-11-18. Derived from the tour-mgmt-app deployment workflow, with the web parts removed._
 
+> **Note, 2026-12-17.** tour-mgmt-app has since moved to three environments: `develop` now deploys **test** (EAS environment `preview`, SSM `/tour-data-api/test/mgmt`, `TEST_PARAMS`, `AWS_CONFIG_READ_ROLE_ARN_TEST`), the production reviewer route reads the test values, and **dev** is manual only (EAS environment `development`, never written by CI). This playbook keeps the earlier two-environment shape, where `develop` deploys an environment called dev. When adapting it, read "dev" as whichever environment `develop` deploys. The current setup is in the [deployment guide](../guides/deployment.md).
+
 This playbook sets up one manually started GitHub Actions workflow that builds an Expo app on EAS and submits it to the App Store and Google Play. The branch decides the environment, and the backend values the app needs (`EXPO_PUBLIC_*`) are read from the backend's AWS SSM handover on every run. They are synced into EAS before the build, and only the values that changed are written.
 
 It contains two files to copy into the target repository, the settings to fill in, and the reasons behind the design, which are mostly EAS and GitHub behaviours that are easy to get wrong.
