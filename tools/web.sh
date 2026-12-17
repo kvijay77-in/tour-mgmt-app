@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Web hosting infra deploy and publish. Usage: tools/web.sh infra|publish --env dev|prod [--dry-run] [--skip-checks]
+# Web hosting infra deploy and publish. Usage: tools/web.sh infra|publish --env dev|test|prod [--dry-run] [--skip-checks]
 set -euo pipefail
 
 CMD="${1:-}"; shift || true
@@ -12,8 +12,8 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-[[ "$CMD" == "infra" || "$CMD" == "publish" ]] || { echo "Usage: $0 infra|publish --env dev|prod [--dry-run] [--skip-checks]" >&2; exit 2; }
-[[ "$ENV_NAME" == "dev" || "$ENV_NAME" == "prod" ]] || { echo "--env must be dev or prod" >&2; exit 2; }
+[[ "$CMD" == "infra" || "$CMD" == "publish" ]] || { echo "Usage: $0 infra|publish --env dev|test|prod [--dry-run] [--skip-checks]" >&2; exit 2; }
+[[ "$ENV_NAME" == "dev" || "$ENV_NAME" == "test" || "$ENV_NAME" == "prod" ]] || { echo "--env must be dev, test or prod" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -41,7 +41,7 @@ else
 fi
 cfg() { echo "${CFG[$1]:-${2:-}}"; }
 
-DEFAULT_VARIANT=test; [[ "$ENV_NAME" == "prod" ]] && DEFAULT_VARIANT=production
+case "$ENV_NAME" in dev) DEFAULT_VARIANT=dev ;; test) DEFAULT_VARIANT=test ;; prod) DEFAULT_VARIANT=production ;; esac
 REGION="$(cfg WEB_AWS_REGION ap-south-1)"
 STACK="$(cfg WEB_STACK_NAME "tour-mgmt-web-${ENV_NAME}")"
 EXPECTED_ACCOUNT="$(cfg WEB_AWS_ACCOUNT_ID)"
@@ -75,8 +75,12 @@ fi
 # ---- publish ----
 SHA="$(git rev-parse HEAD)"
 if [[ "$IN_CI" == "true" ]]; then
-  # CI: each environment publishes only from its own branch (develop -> dev, main -> prod).
-  REQUIRED_REF=refs/heads/develop; [[ "$ENV_NAME" == "prod" ]] && REQUIRED_REF=refs/heads/main
+  # CI: test publishes only from develop, prod only from main; dev is never published from CI.
+  case "$ENV_NAME" in
+    dev)  echo "dev is published manually only, not from CI" >&2; exit 1 ;;
+    test) REQUIRED_REF=refs/heads/develop ;;
+    prod) REQUIRED_REF=refs/heads/main ;;
+  esac
   [[ "${GITHUB_REF:-}" == "$REQUIRED_REF" ]] || { echo "CI publish to $ENV_NAME requires $REQUIRED_REF (got ${GITHUB_REF:-none})" >&2; exit 1; }
 elif [[ "$ENV_NAME" == "prod" ]]; then
   [[ -z "$(git status --porcelain)" ]] || { echo "Prod publish requires a clean worktree" >&2; exit 1; }
@@ -93,7 +97,7 @@ if [[ "$IN_CI" != "true" ]]; then
   SSM_PATH="/tour-data-api/${ENV_NAME}/mgmt"
   PARAMS="$(aws ssm get-parameters-by-path --path "$SSM_PATH" --region "$(cfg CONFIG_AWS_REGION ap-south-1)" \
     --query 'Parameters[].[Name,Value]' --output json)"
-  PARAMS_VAR=DEV_PARAMS; [[ "$ENV_NAME" == "prod" ]] && PARAMS_VAR=PROD_PARAMS
+  case "$ENV_NAME" in dev) PARAMS_VAR=DEV_PARAMS ;; test) PARAMS_VAR=TEST_PARAMS ;; prod) PARAMS_VAR=PROD_PARAMS ;; esac
   BACKEND_ENV="$(env "$PARAMS_VAR=$PARAMS" node tools/backend-config.mjs web-env --env "$ENV_NAME")"
   while IFS= read -r line; do
     if [[ "$line" =~ ^(EXPO_PUBLIC_[A-Z0-9_]+)=(.*)$ ]]; then CFG[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; fi

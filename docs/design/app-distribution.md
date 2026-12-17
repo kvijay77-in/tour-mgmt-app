@@ -1,8 +1,8 @@
 # App variants, distribution and organization setup
 
-_Last updated: 2026-11-19_
+_Last updated: 2026-12-17_
 
-The store offers two separately installed variants from the same codebase. Production uses bundle/package ID `com.tourmgmt.app` and scheme `tour-mgmt-app`; Test uses `com.tourmgmt.app.dev` and `tour-mgmt-app-dev`. EAS selects the variant at build time. Test builds use Dev credentials only; Production defaults to Prod and retains the configured store-reviewer routing. See [app variants and environments](app-variants-and-environments.md) and the [EAS build and release guide](../guides/eas-build-and-release.md).
+The stores offer three separately installed variants from the same codebase. Production uses bundle/package ID `com.tourmgmt.app` and scheme `tour-mgmt-app`; Test uses `com.tourmgmt.app.test` and `tour-mgmt-app-test`; Dev uses `com.tourmgmt.app.dev` and `tour-mgmt-app-dev`. EAS selects the variant at build time. Dev builds use the dev backend only and Test builds the test backend only; Production defaults to Prod and routes the configured store reviewer to Test. See [app variants and environments](app-variants-and-environments.md) and the [EAS build and release guide](../guides/eas-build-and-release.md).
 
 The existing OrgConfig flow accepts organizer setup links or QR codes: `OrgSetupScreen.tsx` processes setup payloads and `AppConfigContext.tsx` stores the configuration used by authentication. This flow is dormant and out of scope for the app-variant change; its parsing, signing and runtime behavior are unchanged. Only its custom URL scheme is renamed.
 
