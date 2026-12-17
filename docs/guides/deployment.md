@@ -128,7 +128,7 @@ CI cannot answer prompts, and the build uses `--freeze-credentials`, so a CI bui
 - [ ] App Store Connect and Play Console records for `com.tourmgmt.app.test` ([§3](eas-build-and-release.md#3-create-the-store-records)), and `submit.test.ios.ascAppId` set in [`eas.json`](../../eas.json) (it is the placeholder `<ASC_APP_ID_TEST>` until then; iOS submit runs on `develop` fail in Resolve while it is). The `com.tourmgmt.app.dev` records stay, for [`development-store`](#dev-manual) builds.
 - [ ] iOS: distribution certificate, provisioning profile and App Store Connect API key ([§4](eas-build-and-release.md#4-credentials-and-push-setup)).
 - [ ] Android: upload keystore and Google Play service account key ([§4](eas-build-and-release.md#4-credentials-and-push-setup)).
-- [ ] Firebase: an Android app `com.tourmgmt.app.test`, and its `google-services.json` as the `GOOGLE_SERVICES_JSON` file variable in the `preview` EAS environment. The `.dev` app's file belongs in `development` ([§4](eas-build-and-release.md#4-credentials-and-push-setup)).
+- [ ] Firebase and push: an Android app `com.tourmgmt.app.test`, its `google-services.json` as the `GOOGLE_SERVICES_JSON` file variable in the `preview` EAS environment, and its FCM V1 key in EAS credentials. The `.dev` app's file belongs in `development`. Follow the [Firebase and push setup guide](firebase-push-setup.md).
 - [ ] On a brand-new Play listing, the first Android upload is manual (see [First test run](#first-test-run)).
 
 **Done when** `npx eas-cli@latest credentials` shows the credentials for the `test` profile on both platforms, and `npx eas-cli@latest env:list preview` lists `GOOGLE_SERVICES_JSON`.
@@ -370,7 +370,7 @@ _Blocked until production is approved, the prod AWS account is ready and the app
 2. Create `.env.web.prod.local` as in [step 4](#4-web-hosting-stack): prod `WEB_AWS_ACCOUNT_ID`, `WEB_OWNER`, `WEB_CSP`, `WEB_CSP_MODE=REPORT_ONLY`, the prod provider ARN, and `WEB_GITHUB_OIDC_SUBJECT=repo:kvijay77-in/tour-mgmt-app:ref:refs/heads/main`.
 3. Admin deploys the hosting stack with `make web-infra ENV=prod AWS_PROFILE=<prod-admin>`, after reviewing the change set. Record `SiteUrl` and `PublisherRoleArn`.
 4. Send the prod `SiteUrl` to the tour-data-api team, then wait until the prod backend is deployed with it in `ManagementWebAllowedOrigins`.
-5. Create the production store records and credentials, and add `GOOGLE_SERVICES_JSON` to the `production` EAS environment, as in [step 7](#7-store-records-and-credentials).
+5. Create the production store records and credentials, as in [step 7](#7-store-records-and-credentials). Set up Firebase for `com.tourmgmt.app` with the [Firebase and push setup guide](firebase-push-setup.md): `GOOGLE_SERVICES_JSON` in the `production` EAS environment and the FCM V1 key in EAS credentials.
 6. Fill in the [production placeholders](#8-github-settings) and `REVIEW_USERNAME`. Make sure the reviewer account exists in the **Test** Cognito pool ([EAS guide](eas-build-and-release.md#store-review)).
 7. On a brand-new Play listing, run on `main` with `target=mobile`, `platform=android` and `submit` off, then upload the AAB in Play Console.
 8. Run on `main` with `target=mobile` and `submit` off. Check the `production` EAS environment, including the `EXPO_PUBLIC_REVIEW_*` values.

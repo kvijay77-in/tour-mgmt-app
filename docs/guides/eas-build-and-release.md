@@ -78,17 +78,7 @@ Run `npx eas-cli@latest credentials` and select each platform/profile/app as pro
 
 - Configure an Android upload keystore and enable Play App Signing. Back up the upload keystore and recovery information securely outside the repository.
 - Invite a Google service account in Play Console with the release permissions needed by EAS Submit.
-- Create a separate Firebase Android app for each package and enable FCM. Download a matching `google-services.json` for each app.
-- Upload each Firebase file as an EAS **file** environment variable named `GOOGLE_SERVICES_JSON`: Dev file (`com.tourmgmt.app.dev`) in `development`, Test file (`com.tourmgmt.app.test`) in `preview`, Production file in `production`. The file that was in `preview` before 2026-12 is the Dev app's file; move it to `development`. Set the variable visibility to sensitive: the file's contents are compiled into the app binary, so `secret` adds no protection and makes EAS warn about hidden values in the app config. The app config uses the supplied file only when the variable exists. The repository ignores `google-services*.json`.
-- Configure Firebase Cloud Messaging v1 credentials for Expo Push Service using the matching project. Do not mix the Firebase apps of different variants.
-
-`google-services.json` files must be uploaded as EAS **file** environment variables (`--type file`). Without `--type file`, EAS stores the path text instead of the file, and the build fails in Prebuild with `"google-services.json" is missing`. Run the command from the folder that holds the matching Firebase file.
-
-The file is not a secret: its API key and IDs are readable in any built APK. Protect the project by restricting the API key to the Android package and signing SHA-1 in Google Cloud Console, and keep the FCM service-account key out of the app.
-
-```sh
-npx eas-cli@latest env:set --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment preview --visibility sensitive --scope project
-```
+- Set up Firebase for each package: a Firebase Android app, its `google-services.json` as the EAS **file** variable `GOOGLE_SERVICES_JSON` (sensitive, in that variant's environment only), its FCM V1 key in EAS credentials, and the API key restricted to the package and signing SHA-1s. The [Firebase and push setup guide](firebase-push-setup.md) has the step-by-step instructions, including moving the old Dev file out of `preview`. Do not mix the Firebase apps of different variants.
 
 ## 5. Configure EAS environments
 
@@ -98,7 +88,7 @@ The workflow syncs the backend `EXPO_PUBLIC_*` values of `preview` (from the tes
 
 | Variable | `development` (Dev) | `preview` (Test) | `production` |
 | --- | --- | --- | --- |
-| `GOOGLE_SERVICES_JSON` (file, sensitive) | Dev Firebase file | Test Firebase file | Production Firebase file (section 4) |
+| `GOOGLE_SERVICES_JSON` (file, sensitive) | Dev Firebase file | Test Firebase file | Production Firebase file ([Firebase guide](firebase-push-setup.md)) |
 | `EXPO_PUBLIC_SETUP_HMAC_KEY` | As needed | As needed | As needed |
 
 Each variable must belong to one environment only. A variable linked to several environments takes the same value in all of them, and writing it changes all of them. The workflow splits such variables automatically; when you add a variable by hand, select a single environment.
@@ -180,7 +170,7 @@ Supply working reviewer credentials and clear sign-in instructions in App Review
 | Dev build uses test values | The profile lacks `environment: development`, so EAS used `preview`. Check `eas.json` and run `make eas-sync-dev`. |
 | DEV/TEST strip missing or wrong | Check `Constants.expoConfig?.extra?.appVariant`, app config output, and the profile: dev profiles show DEV (orange), `test`/`adhoc` show TEST (red), `production` shows none. |
 | Reviewer restart cannot restore the persisted session | Confirm the Production build includes all reviewer variables and SecureStore contains the reviewer flag. The app must restore the review profile before `AuthProvider` mounts. |
-| Android Firebase/FCM setup fails | Ensure `GOOGLE_SERVICES_JSON` is an EAS file variable from the Firebase app matching the exact Android package. Do not commit it or reuse the other variant's file. |
+| Android Firebase/FCM setup fails | Ensure `GOOGLE_SERVICES_JSON` is an EAS file variable from the Firebase app matching the exact Android package. Do not commit it or reuse the other variant's file. See [Firebase troubleshooting](firebase-push-setup.md#troubleshooting). |
 | iOS push notifications fail | Check the App ID Push capability, provisioning profile and APNs key; verify credentials for the right Apple team. |
 | EAS Submit targets the wrong listing/track | Verify `ascAppId` or Android `track` under the chosen submit profile and the build's bundle ID/package before submitting. |
 | First Android auto-submit fails | Upload the first AAB manually in Play Console and enable Play App Signing before using EAS Submit for later releases. |
