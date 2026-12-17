@@ -110,7 +110,7 @@
     },
     "test": {
       "ios": {
-        "ascAppId": "<ASC_APP_ID_TEST>"
+        "ascAppId": "6848548703"
       },
       "android": {
         "track": "internal",
