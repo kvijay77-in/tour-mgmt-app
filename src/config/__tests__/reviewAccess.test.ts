@@ -50,6 +50,7 @@ describe('review backend routing', () => {
   it('routes a reviewer login to the review backend', () => {
     expect(routeBackendForLogin(' REVIEWER@example.com ')).toBe(true);
     expect(configureAmplify).toHaveBeenCalledWith(expect.objectContaining({
+      orgName: 'App Review (Test)',
       userPoolId: 'ap-south-1_review',
       userPoolClientId: 'review-client',
     }));

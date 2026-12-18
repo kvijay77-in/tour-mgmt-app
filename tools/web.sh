@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Web hosting infra deploy and publish. Usage: tools/web.sh infra|publish --env dev|prod [--dry-run] [--skip-checks]
+# Web hosting infra deploy, publish and info. Usage: tools/web.sh infra|publish|info --env dev|test|prod [--dry-run] [--skip-checks]
+# info is read-only: it prints one table (name, type, ARN) of the stack resources and the shared GitHub OIDC providers.
 set -euo pipefail
 
 CMD="${1:-}"; shift || true
@@ -12,8 +13,8 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-[[ "$CMD" == "infra" || "$CMD" == "publish" ]] || { echo "Usage: $0 infra|publish --env dev|prod [--dry-run] [--skip-checks]" >&2; exit 2; }
-[[ "$ENV_NAME" == "dev" || "$ENV_NAME" == "prod" ]] || { echo "--env must be dev or prod" >&2; exit 2; }
+[[ "$CMD" == "infra" || "$CMD" == "publish" || "$CMD" == "info" ]] || { echo "Usage: $0 infra|publish|info --env dev|test|prod [--dry-run] [--skip-checks]" >&2; exit 2; }
+[[ "$ENV_NAME" == "dev" || "$ENV_NAME" == "test" || "$ENV_NAME" == "prod" ]] || { echo "--env must be dev, test or prod" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -41,7 +42,7 @@ else
 fi
 cfg() { echo "${CFG[$1]:-${2:-}}"; }
 
-DEFAULT_VARIANT=test; [[ "$ENV_NAME" == "prod" ]] && DEFAULT_VARIANT=production
+case "$ENV_NAME" in dev) DEFAULT_VARIANT=dev ;; test) DEFAULT_VARIANT=test ;; prod) DEFAULT_VARIANT=production ;; esac
 REGION="$(cfg WEB_AWS_REGION ap-south-1)"
 STACK="$(cfg WEB_STACK_NAME "tour-mgmt-web-${ENV_NAME}")"
 EXPECTED_ACCOUNT="$(cfg WEB_AWS_ACCOUNT_ID)"
@@ -56,6 +57,55 @@ export AWS_REGION="$REGION" AWS_DEFAULT_REGION="$REGION"
 
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 [[ "$ACCOUNT" == "$EXPECTED_ACCOUNT" ]] || { echo "Wrong AWS account: got $ACCOUNT, expected $EXPECTED_ACCOUNT" >&2; exit 1; }
+
+if [[ "$CMD" == "info" ]]; then
+  # Read-only. One table: name, type, ARN. Stack resources first, then shared resources the stack uses but does not own.
+  arn_of() { # type physical-id -> ARN (or "-" when the type has none)
+    case "$1" in
+      AWS::S3::Bucket) echo "arn:aws:s3:::$2" ;;
+      AWS::CloudFront::Distribution) echo "arn:aws:cloudfront::${ACCOUNT}:distribution/$2" ;;
+      AWS::CloudFront::OriginAccessControl) echo "arn:aws:cloudfront::${ACCOUNT}:origin-access-control/$2" ;;
+      AWS::CloudFront::CachePolicy) echo "arn:aws:cloudfront::${ACCOUNT}:cache-policy/$2" ;;
+      AWS::CloudFront::ResponseHeadersPolicy) echo "arn:aws:cloudfront::${ACCOUNT}:response-headers-policy/$2" ;;
+      AWS::IAM::Role) echo "arn:aws:iam::${ACCOUNT}:role/$2" ;;
+      *) echo "-" ;;
+    esac
+  }
+  echo "env=${ENV_NAME} account=${ACCOUNT} region=${REGION} stack=${STACK}"
+  ROWS="$(mktemp)"; trap 'rm -f "$ROWS"' EXIT
+  printf 'NAME\tTYPE\tARN\n' > "$ROWS"
+
+  if RES="$(aws cloudformation describe-stack-resources --stack-name "$STACK" \
+      --query 'StackResources[].[LogicalResourceId,ResourceType,PhysicalResourceId]' --output text 2>&1)"; then
+    while IFS=$'\t' read -r lid typ pid; do
+      [[ -n "$lid" ]] && printf '%s\t%s\t%s\n' "$lid" "$typ" "$(arn_of "$typ" "$pid")" >> "$ROWS"
+    done <<<"$RES"
+    SITE_URL="$(aws cloudformation describe-stacks --stack-name "$STACK" \
+      --query "Stacks[0].Outputs[?OutputKey=='SiteUrl'].OutputValue | [0]" --output text 2>/dev/null || true)"
+    OIDC_ARN="$(aws cloudformation describe-stacks --stack-name "$STACK" \
+      --query "Stacks[0].Parameters[?ParameterKey=='GitHubOidcProviderArn'].ParameterValue | [0]" --output text 2>/dev/null || true)"
+  else
+    echo "Stack $STACK not readable in $REGION (not deployed, wrong name or region, or no cloudformation access): ${RES}" >&2
+    SITE_URL=""; OIDC_ARN=""
+  fi
+
+  # Shared, account-level resources: not owned by this stack, so list them from IAM and mark the one the stack trusts.
+  if PROVIDERS="$(aws iam list-open-id-connect-providers --query 'OpenIDConnectProviderList[].Arn' --output text 2>&1)"; then
+    for arn in $PROVIDERS; do
+      mark=""; [[ "$arn" == "$OIDC_ARN" ]] && mark=" (used by this stack)"
+      printf '%s\t%s\t%s\n' "${arn##*/}${mark}" "AWS::IAM::OIDCProvider (shared)" "$arn" >> "$ROWS"
+    done
+    if [[ -n "$OIDC_ARN" && "$OIDC_ARN" != "None" && " $PROVIDERS " != *" $OIDC_ARN "* ]]; then
+      printf '%s\t%s\t%s\n' "MISSING (stack parameter)" "AWS::IAM::OIDCProvider (shared)" "$OIDC_ARN" >> "$ROWS"
+    fi
+  else
+    echo "OIDC providers not readable (needs iam:ListOpenIDConnectProviders): ${PROVIDERS}" >&2
+  fi
+
+  column -t -s $'\t' "$ROWS"
+  [[ -n "${SITE_URL:-}" && "$SITE_URL" != "None" ]] && echo && echo "SiteUrl: $SITE_URL"
+  exit 0
+fi
 
 if [[ "$CMD" == "infra" ]]; then
   [[ "$IN_CI" != "true" ]] || { echo "infra is not allowed in CI" >&2; exit 1; }
@@ -75,8 +125,12 @@ fi
 # ---- publish ----
 SHA="$(git rev-parse HEAD)"
 if [[ "$IN_CI" == "true" ]]; then
-  # CI: each environment publishes only from its own branch (develop -> dev, main -> prod).
-  REQUIRED_REF=refs/heads/develop; [[ "$ENV_NAME" == "prod" ]] && REQUIRED_REF=refs/heads/main
+  # CI: test publishes only from develop, prod only from main; dev is never published from CI.
+  case "$ENV_NAME" in
+    dev)  echo "dev is published manually only, not from CI" >&2; exit 1 ;;
+    test) REQUIRED_REF=refs/heads/develop ;;
+    prod) REQUIRED_REF=refs/heads/main ;;
+  esac
   [[ "${GITHUB_REF:-}" == "$REQUIRED_REF" ]] || { echo "CI publish to $ENV_NAME requires $REQUIRED_REF (got ${GITHUB_REF:-none})" >&2; exit 1; }
 elif [[ "$ENV_NAME" == "prod" ]]; then
   [[ -z "$(git status --porcelain)" ]] || { echo "Prod publish requires a clean worktree" >&2; exit 1; }
@@ -93,7 +147,7 @@ if [[ "$IN_CI" != "true" ]]; then
   SSM_PATH="/tour-data-api/${ENV_NAME}/mgmt"
   PARAMS="$(aws ssm get-parameters-by-path --path "$SSM_PATH" --region "$(cfg CONFIG_AWS_REGION ap-south-1)" \
     --query 'Parameters[].[Name,Value]' --output json)"
-  PARAMS_VAR=DEV_PARAMS; [[ "$ENV_NAME" == "prod" ]] && PARAMS_VAR=PROD_PARAMS
+  case "$ENV_NAME" in dev) PARAMS_VAR=DEV_PARAMS ;; test) PARAMS_VAR=TEST_PARAMS ;; prod) PARAMS_VAR=PROD_PARAMS ;; esac
   BACKEND_ENV="$(env "$PARAMS_VAR=$PARAMS" node tools/backend-config.mjs web-env --env "$ENV_NAME")"
   while IFS= read -r line; do
     if [[ "$line" =~ ^(EXPO_PUBLIC_[A-Z0-9_]+)=(.*)$ ]]; then CFG[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; fi

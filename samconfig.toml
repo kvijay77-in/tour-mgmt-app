@@ -9,6 +9,15 @@ confirm_changeset = true
 fail_on_empty_changeset = false
 tags = "Project=\"tour-mgmt-app\" Environment=\"dev\""
 
+[test.deploy.parameters]
+region = "ap-south-1"
+template_file = "infra/web.yaml"
+stack_name = "tour-mgmt-web-test"
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+fail_on_empty_changeset = false
+tags = "Project=\"tour-mgmt-app\" Environment=\"test\""
+
 [prod.deploy.parameters]
 region = "ap-south-1"
 template_file = "infra/web.yaml"

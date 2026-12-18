@@ -3,9 +3,10 @@ run-name: Deploy ${{ inputs.target }} from ${{ github.ref_name }}
 
 # Manual build and deployment of the mobile apps (EAS Build + store submit) and the web app (S3 + CloudFront).
 # The branch chosen in "Run workflow" decides the environment:
-#   develop -> dev:  EAS profile `test` (com.tourmgmt.app.dev), EAS environment `preview`, web stack dev
+#   develop -> test: EAS profile `test` (com.tourmgmt.app.test), EAS environment `preview`, web stack test
 #   main    -> prod: EAS profile `production` (com.tourmgmt.app), EAS environment `production`, web stack prod
 # Any other branch or tag fails before AWS or EAS is called.
+# dev builds and the dev web stack are manual only (see docs/guides/deployment.md#dev-manual).
 #
 # Backend values (EXPO_PUBLIC_*) come from tour-data-api's SSM handover on every run. Jobs that assume
 # AWS roles must not use `environment:`; it changes the OIDC subject and AWS rejects the role.
@@ -50,7 +51,7 @@ jobs:
       eas_profile: ${{ steps.map.outputs.eas_profile }}
       mobile: ${{ steps.map.outputs.mobile }}
       web: ${{ steps.map.outputs.web }}
-      read_dev: ${{ steps.map.outputs.read_dev }}
+      read_test: ${{ steps.map.outputs.read_test }}
       read_prod: ${{ steps.map.outputs.read_prod }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,18 +65,18 @@ jobs:
           PLATFORM: ${{ inputs.platform }}
           SUBMIT: ${{ inputs.submit }}
           HAS_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN != '' }}
-          CONFIG_ROLE_DEV: ${{ vars.AWS_CONFIG_READ_ROLE_ARN_DEV }}
+          CONFIG_ROLE_TEST: ${{ vars.AWS_CONFIG_READ_ROLE_ARN_TEST }}
           CONFIG_ROLE_PROD: ${{ vars.AWS_CONFIG_READ_ROLE_ARN_PROD }}
           REVIEW_USERNAME: ${{ vars.REVIEW_USERNAME }}
-          WEB_DEV_ROLE_ARN: ${{ vars.WEB_DEV_ROLE_ARN }}
-          WEB_DEV_AWS_ACCOUNT_ID: ${{ vars.WEB_DEV_AWS_ACCOUNT_ID }}
+          WEB_TEST_ROLE_ARN: ${{ vars.WEB_TEST_ROLE_ARN }}
+          WEB_TEST_AWS_ACCOUNT_ID: ${{ vars.WEB_TEST_AWS_ACCOUNT_ID }}
           WEB_PROD_ROLE_ARN: ${{ vars.WEB_PROD_ROLE_ARN }}
           WEB_PROD_AWS_ACCOUNT_ID: ${{ vars.WEB_PROD_AWS_ACCOUNT_ID }}
         run: |
           case "$REF" in
-            refs/heads/develop) env=dev;  eas_env=preview;    eas_profile=test ;;
+            refs/heads/develop) env=test; eas_env=preview;    eas_profile=test ;;
             refs/heads/main)    env=prod; eas_env=production; eas_profile=production ;;
-            *) echo "::error::Run this workflow on develop (dev) or main (prod), not $REF"; exit 1 ;;
+            *) echo "::error::Run this workflow on develop (test) or main (prod), not $REF"; exit 1 ;;
           esac
           mobile=false; web=false
           [[ "$TARGET" == all || "$TARGET" == mobile ]] && mobile=true
@@ -86,7 +87,11 @@ jobs:
           need() { [[ -n "$2" && "$2" != \<* ]] || missing+=("$1"); }
           if $mobile; then
             [[ "$HAS_EXPO_TOKEN" == true ]] || missing+=("secret EXPO_TOKEN")
-            need "variable AWS_CONFIG_READ_ROLE_ARN_DEV" "$CONFIG_ROLE_DEV"
+            # Test values: test runs, and prod runs for store-reviewer routing.
+            need "variable AWS_CONFIG_READ_ROLE_ARN_TEST" "$CONFIG_ROLE_TEST"
+            if [[ "$env" == test && "$SUBMIT" == true && "$PLATFORM" != android ]]; then
+              need "eas.json submit.test.ios.ascAppId" "$(jq -r '.submit.test.ios.ascAppId // empty' eas.json)"
+            fi
             if [[ "$env" == prod ]]; then
               need "variable AWS_CONFIG_READ_ROLE_ARN_PROD" "$CONFIG_ROLE_PROD"
               need "variable REVIEW_USERNAME" "$REVIEW_USERNAME"
@@ -96,10 +101,10 @@ jobs:
             fi
           fi
           if $web; then
-            if [[ "$env" == dev ]]; then
-              need "variable AWS_CONFIG_READ_ROLE_ARN_DEV" "$CONFIG_ROLE_DEV"
-              need "variable WEB_DEV_ROLE_ARN" "$WEB_DEV_ROLE_ARN"
-              need "variable WEB_DEV_AWS_ACCOUNT_ID" "$WEB_DEV_AWS_ACCOUNT_ID"
+            if [[ "$env" == test ]]; then
+              need "variable AWS_CONFIG_READ_ROLE_ARN_TEST" "$CONFIG_ROLE_TEST"
+              need "variable WEB_TEST_ROLE_ARN" "$WEB_TEST_ROLE_ARN"
+              need "variable WEB_TEST_AWS_ACCOUNT_ID" "$WEB_TEST_AWS_ACCOUNT_ID"
             else
               need "variable AWS_CONFIG_READ_ROLE_ARN_PROD" "$CONFIG_ROLE_PROD"
               need "variable WEB_PROD_ROLE_ARN" "$WEB_PROD_ROLE_ARN"
@@ -110,18 +115,18 @@ jobs:
             mapfile -t missing < <(printf '%s\n' "${missing[@]}" | sort -u)
             echo "::error::Not configured for $env: ${missing[*]}"
             [[ "$env" == prod ]] && echo "::error::Production infrastructure may not be set up yet; see docs/guides/deployment.md"
+            [[ "$env" == test ]] && echo "::error::Test infrastructure may not be set up yet; see docs/guides/deployment.md"
             exit 1
           fi
 
-          # Production mobile builds also need dev values (store-reviewer routing).
-          read_dev=false; read_prod=false
-          [[ "$env" == dev ]] && read_dev=true
-          $mobile && read_dev=true
+          read_test=false; read_prod=false
+          [[ "$env" == test ]] && read_test=true
+          $mobile && read_test=true          # prod mobile needs test values for store-reviewer routing
           [[ "$env" == prod ]] && read_prod=true
 
           {
             echo "env=$env"; echo "eas_env=$eas_env"; echo "eas_profile=$eas_profile"
-            echo "mobile=$mobile"; echo "web=$web"; echo "read_dev=$read_dev"; echo "read_prod=$read_prod"
+            echo "mobile=$mobile"; echo "web=$web"; echo "read_test=$read_test"; echo "read_prod=$read_prod"
           } >> "$GITHUB_OUTPUT"
           {
             echo "### Deploy plan"
@@ -150,10 +155,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  read-dev:
-    name: Read dev backend config
+  read-test:
+    name: Read test backend config
     needs: resolve
-    if: needs.resolve.outputs.read_dev == 'true'
+    if: needs.resolve.outputs.read_test == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -164,14 +169,14 @@ jobs:
     steps:
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: ${{ vars.AWS_CONFIG_READ_ROLE_ARN_DEV }}
+          role-to-assume: ${{ vars.AWS_CONFIG_READ_ROLE_ARN_TEST }}
           aws-region: ${{ env.CONFIG_AWS_REGION }}
           retry-max-attempts: 3
       - id: read
         run: |
-          params=$(aws ssm get-parameters-by-path --path /tour-data-api/dev/mgmt \
+          params=$(aws ssm get-parameters-by-path --path /tour-data-api/test/mgmt \
             --query 'Parameters[].[Name,Value]' --output json | jq -c .)
-          echo "Read $(jq length <<<"$params") parameter(s) from /tour-data-api/dev/mgmt"
+          echo "Read $(jq length <<<"$params") parameter(s) from /tour-data-api/test/mgmt"
           echo "params=$params" >> "$GITHUB_OUTPUT"
 
   read-prod:
@@ -200,13 +205,13 @@ jobs:
 
   mobile:
     name: Mobile (EAS sync + build)
-    needs: [resolve, verify, read-dev, read-prod]
+    needs: [resolve, verify, read-test, read-prod]
     if: >-
       !cancelled()
       && needs.resolve.outputs.mobile == 'true'
       && needs.verify.result == 'success'
-      && needs.read-dev.result == 'success'
-      && (needs.resolve.outputs.env == 'dev' || needs.read-prod.result == 'success')
+      && needs.read-test.result == 'success'
+      && (needs.resolve.outputs.env == 'test' || needs.read-prod.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -228,7 +233,7 @@ jobs:
 
       - name: Sync EAS environment from backend config
         env:
-          DEV_PARAMS: ${{ needs.read-dev.outputs.params }}
+          TEST_PARAMS: ${{ needs.read-test.outputs.params }}
           PROD_PARAMS: ${{ needs.read-prod.outputs.params }}
           REVIEW_USERNAME: ${{ vars.REVIEW_USERNAME }}
         run: node tools/backend-config.mjs sync-eas --environment "$EAS_ENV"
@@ -256,12 +261,12 @@ jobs:
 
   web:
     name: Web (build + publish)
-    needs: [resolve, verify, read-dev, read-prod]
+    needs: [resolve, verify, read-test, read-prod]
     if: >-
       !cancelled()
       && needs.resolve.outputs.web == 'true'
       && needs.verify.result == 'success'
-      && ((needs.resolve.outputs.env == 'dev' && needs.read-dev.result == 'success')
+      && ((needs.resolve.outputs.env == 'test' && needs.read-test.result == 'success')
           || (needs.resolve.outputs.env == 'prod' && needs.read-prod.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -282,15 +287,15 @@ jobs:
 
       - id: target
         env:
-          DEV_ROLE: ${{ vars.WEB_DEV_ROLE_ARN }}
-          DEV_ACCOUNT: ${{ vars.WEB_DEV_AWS_ACCOUNT_ID }}
-          DEV_STACK: ${{ vars.WEB_DEV_STACK_NAME }}
+          TEST_ROLE: ${{ vars.WEB_TEST_ROLE_ARN }}
+          TEST_ACCOUNT: ${{ vars.WEB_TEST_AWS_ACCOUNT_ID }}
+          TEST_STACK: ${{ vars.WEB_TEST_STACK_NAME }}
           PROD_ROLE: ${{ vars.WEB_PROD_ROLE_ARN }}
           PROD_ACCOUNT: ${{ vars.WEB_PROD_AWS_ACCOUNT_ID }}
           PROD_STACK: ${{ vars.WEB_PROD_STACK_NAME }}
         run: |
           case "$WEB_ENV" in
-            dev)  role=$DEV_ROLE;  account=$DEV_ACCOUNT;  stack=$DEV_STACK ;;
+            test) role=$TEST_ROLE; account=$TEST_ACCOUNT; stack=$TEST_STACK ;;
             prod) role=$PROD_ROLE; account=$PROD_ACCOUNT; stack=$PROD_STACK ;;
             *) echo "::error::Unknown web environment $WEB_ENV"; exit 1 ;;
           esac
@@ -307,9 +312,20 @@ jobs:
 
       - name: Backend config for the web build
         env:
-          DEV_PARAMS: ${{ needs.read-dev.outputs.params }}
+          TEST_PARAMS: ${{ needs.read-test.outputs.params }}
           PROD_PARAMS: ${{ needs.read-prod.outputs.params }}
         run: node tools/backend-config.mjs web-env --env "$WEB_ENV" >> "$GITHUB_ENV"
 
       # Lint, typecheck and tests already ran in the verify job.
-      - run: bash tools/web.sh publish --env "$WEB_ENV" --skip-checks
+      - name: Publish web app
+        run: |
+          bash tools/web.sh publish --env "$WEB_ENV" --skip-checks | tee publish.log
+          # web.sh publish ends with: env=<env> account=<id> site=<url> sha=<sha> (after the smoke check passes).
+          site=$(sed -n 's/.* site=\([^ ]*\) .*/\1/p' publish.log | tail -n 1)
+          [[ -n "$site" ]] || { echo "::error::Could not find the site URL in the publish output"; exit 1; }
+          {
+            echo "### Web deployed (\`$WEB_ENV\`)"
+            echo "| Environment | Site |"
+            echo "|---|---|"
+            echo "| $WEB_ENV | $site |"
+          } >> "$GITHUB_STEP_SUMMARY"

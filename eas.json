@@ -7,12 +7,34 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "environment": "development",
       "android": {
         "buildType": "app-bundle"
       },
       "env": {
+        "APP_VARIANT": "dev",
         "EXPO_PUBLIC_USE_MOCK_DATA": "true",
         "EXPO_PUBLIC_LOG_LEVEL": "DEBUG",
+        "EXPO_PUBLIC_API_DEBUG_GET": "false",
+        "EXPO_PUBLIC_QR_DEV_FORMAT": "true"
+      }
+    },
+    "development-store": {
+      "extends": "development",
+      "developmentClient": false,
+      "distribution": "store",
+      "channel": "development",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "ios": {
+        "autoIncrement": true
+      },
+      "env": {
+        "APP_VARIANT": "dev",
+        "EXPO_PUBLIC_USE_MOCK_DATA": "false",
+        "EXPO_PUBLIC_LOG_LEVEL": "INFO",
         "EXPO_PUBLIC_API_DEBUG_GET": "false",
         "EXPO_PUBLIC_QR_DEV_FORMAT": "true"
       }
@@ -20,12 +42,13 @@
     "localpreview": {
       "distribution": "internal",
       "channel": "localpreview",
+      "environment": "development",
       "android": {
         "buildType": "apk",
         "autoIncrement": "versionCode"
       },
       "env": {
-        "APP_VARIANT": "test",
+        "APP_VARIANT": "dev",
         "EXPO_PUBLIC_USE_MOCK_DATA": "false",
         "EXPO_PUBLIC_LOG_LEVEL": "WARN",
         "EXPO_PUBLIC_API_DEBUG_GET": "false",
@@ -76,9 +99,18 @@
     }
   },
   "submit": {
-    "test": {
+    "development-store": {
       "ios": {
         "ascAppId": "6822635381"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "completed"
+      }
+    },
+    "test": {
+      "ios": {
+        "ascAppId": "6848548703"
       },
       "android": {
         "track": "internal",

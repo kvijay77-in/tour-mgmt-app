@@ -1,24 +1,32 @@
 import * as Haptics from 'expo-haptics';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
-async function playLocalSound(asset: number | string) {
+const SOUNDS = {
+  success: require('../../../assets/sounds/success.wav'),
+  error: require('../../../assets/sounds/error.wav'),
+} as const;
+
+type SoundKind = keyof typeof SOUNDS;
+
+const players: Partial<Record<SoundKind, AudioPlayer>> = {};
+let audioModeSet = false;
+
+async function playSound(kind: SoundKind) {
   try {
-    // Use dynamic import to avoid static compile-time failure if the package name differs.
-    // `expo-audio` provides an Audio API similar to expo-av in SDK 57.
-    // Fallback to no-op if audio can't be played.
-    const mod = await import('expo-audio');
-    const AudioModule: any = (mod as any).Audio ?? (mod as any).default ?? mod;
-    const SoundCtor: any = AudioModule?.Sound ?? AudioModule;
-    if (!SoundCtor || typeof SoundCtor !== 'function') {
-      // Can't find a compatible Sound constructor — bail out gracefully.
-      return;
+    if (!audioModeSet) {
+      audioModeSet = true;
+      // Respect the device silent/vibrate mode and never interrupt the user's own audio.
+      await setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' });
     }
-
-    const sound = new SoundCtor.Sound ? new SoundCtor.Sound() : new SoundCtor();
-    await sound.loadAsync(asset as unknown as number);
-    await sound.playAsync();
-    // do not unload immediately; let system manage caching
+    let player = players[kind];
+    if (!player) {
+      player = createAudioPlayer(SOUNDS[kind]);
+      players[kind] = player;
+    }
+    await player.seekTo(0);
+    player.play();
   } catch {
-    // Best-effort audio playback; log and continue.
+    // Best-effort: haptics still give feedback if audio fails.
   }
 }
 
@@ -26,14 +34,14 @@ export async function playSuccess() {
   try {
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   } catch {}
-  void playLocalSound(require('../../../assets/sounds/success.mp3') as unknown as number);
+  void playSound('success');
 }
 
 export async function playFailure(kind: 'error' | 'warning' = 'error') {
   try {
     await Haptics.notificationAsync(kind === 'error' ? Haptics.NotificationFeedbackType.Error : Haptics.NotificationFeedbackType.Warning);
   } catch {}
-  void playLocalSound(require('../../../assets/sounds/error.mp3') as unknown as number);
+  void playSound('error');
 }
 
 export async function playScanTick() {

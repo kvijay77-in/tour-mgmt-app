@@ -37,9 +37,9 @@ src/
 │   ├── push/           Push registration
 │   ├── riderProfile/   Profile configuration
 │   └── sync/           Outbound check-in and event delivery
-├── types/              Models, payment types (payments.ts) and navigation types
+├── types/              Models, payment types (payments.ts)  and navigation types
 └── utils/              Permissions, validation, domain helpers (including eventRegistrations.ts, eventProgress.ts, eventEffects.ts, eventWindows.ts, applicantStatus.ts, applicantActions.ts, idFormat.ts, personalCode.ts, occurrenceQuickActions.ts, overrideRequest.ts, money.ts, idempotency.ts, paymentVisibility.ts, paymentSettingsForm.ts, paymentPresentation.ts, offlinePayment.ts, applicantPayments.ts, paymentRequests.ts, refunds.ts, paymentExceptions.ts, bankFormat.ts, bankMatching.ts, reconciliation.ts, csvExport.ts) and logger
-tools/                  backend-config.mjs (EAS/web backend values), setup-link generator, web.sh (web infra deploy and publish)
+tools/                  backend-config.mjs (EAS/web backend values), setup-link generator, web.sh (web infra deploy, publish and read-only info)
 infra/                  SAM hosting template (infra/web.yaml)
 Makefile                web-infra / web-publish targets
 .github/workflows/      deploy.yml (manual mobile and web build/deploy; see deployment.md)

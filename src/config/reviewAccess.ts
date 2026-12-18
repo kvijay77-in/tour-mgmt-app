@@ -4,7 +4,7 @@
  * A single production build is published to the Play Store, but Google requires
  * a full-access ADMINISTRATOR account for app review. To keep production data
  * isolated from the reviewer, a hardcoded (env-configured) reviewer username is
- * routed to the Dev backend — a separate Cognito User Pool + App Client, Identity
+ * routed to the Test backend — a separate Cognito User Pool + App Client, Identity
  * Pool, and tour-data-api — while all real users continue to use the primary
  * (production) backend.
  *
@@ -50,7 +50,7 @@ function getEnvPrimaryConfig(): OrgConfig {
 }
 
 /**
- * Build the review (Dev) config from EXPO_PUBLIC_REVIEW_* env vars.
+ * Build the review (Test) config from EXPO_PUBLIC_REVIEW_* env vars.
  * Returns null when the required values are not present so routing degrades
  * gracefully (the reviewer switch is simply disabled).
  */
@@ -65,7 +65,7 @@ function getReviewBackendConfig(): OrgConfig | null {
 
   return {
     orgCode: 'REVIEW',
-    orgName: 'App Review (Dev)',
+    orgName: 'App Review (Test)',
     awsRegion: process.env.EXPO_PUBLIC_REVIEW_AWS_REGION ?? '',
     userPoolId,
     userPoolClientId,
@@ -111,7 +111,7 @@ function applyReviewBackend(): void {
   // Empty when unset, so the reviewer never reaches the primary payments API.
   setApiBaseUrl(process.env.EXPO_PUBLIC_REVIEW_PAYMENTS_API_BASE_URL ?? '', 'payments');
   _activeBackend = 'review';
-  logger.info(TAG, 'Switched to review (Dev) backend');
+  logger.info(TAG, 'Switched to review (Test) backend');
 }
 
 export function isReviewBackendActive(): boolean {
@@ -154,7 +154,7 @@ function applyPrimaryBackend(): void {
  * transition: to review mode for the reviewer, or back to primary if a normal
  * user signs in after a reviewer session in the same app run.
  *
- * @returns true if the login should use the review (Dev) backend.
+ * @returns true if the login should use the review (Test) backend.
  */
 export function routeBackendForLogin(username: string): boolean {
   if (isReviewerUsername(username)) {
