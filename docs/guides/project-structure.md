@@ -38,7 +38,7 @@ src/
 │   └── sync/           Outbound check-in and event delivery
 ├── types/              Models and navigation types
 └── utils/              Permissions, validation, domain helpers (including eventRegistrations.ts, eventProgress.ts, eventEffects.ts, eventWindows.ts, applicantStatus.ts, applicantActions.ts, idFormat.ts, personalCode.ts, occurrenceQuickActions.ts, overrideRequest.ts) and logger
-tools/                  backend-config.mjs (EAS/web backend values), setup-link generator, web.sh (web infra deploy and publish)
+tools/                  backend-config.mjs (EAS/web backend values), setup-link generator, web.sh (web infra deploy, publish and read-only info)
 infra/                  SAM hosting template (infra/web.yaml)
 Makefile                web-infra / web-publish targets
 .github/workflows/      deploy.yml (manual mobile and web build/deploy; see deployment.md)

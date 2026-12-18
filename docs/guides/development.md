@@ -1,6 +1,6 @@
 # Development guide
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-18_
 
 Install Node.js and npm, then run `npm ci` from the repository root to use the checked-in lockfile. Copy `.env.example` to `.env` for local fallback configuration, then run `make env-local AWS_PROFILE=<dev>` to write the dev backend values into `.env.local` (`ENV=test` for the test backend); see [configuration](configuration.md). `.env.local` overrides `.env`; restart Expo with `--clear` after changing either. Never commit `.env`, populated EAS environment files or organizer credentials.
 
@@ -9,3 +9,5 @@ Use `npm start` to launch Expo interactively, `npm run android` or `npm run ios`
 Before shipping changes, run `npm run lint`, `npm run typecheck` and `npm test`. Tests use Jest under `src/**/__tests__/`; edit only tests relevant to the code changed. The code uses React Native components, StyleSheet styling, hooks, typed API services and the centralized logger. See [project structure](project-structure.md) and the [design index](../design/README.md).
 
 Backend responses and permissions are defined by [tour-data-api](https://github.com/kvijay77-in/tour-data-api/blob/main/docs/design/api-reference.md); do not provision local copies of its resources. For build profiles and tester distribution, see [release](release.md).
+
+To list what exists for an environment's web hosting (resource name, type and ARN of the stack resources and the shared GitHub OIDC providers, plus the `SiteUrl`), run `make web-info ENV=<dev|test|prod> AWS_PROFILE=<profile>` with `WEB_AWS_ACCOUNT_ID` set in `.env.web.<env>.local`. It is read-only and needs a valid AWS login (`aws sso login --profile <profile>`). See [Web info](deployment.md#web-info-check-what-exists).
