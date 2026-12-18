@@ -317,4 +317,15 @@ jobs:
         run: node tools/backend-config.mjs web-env --env "$WEB_ENV" >> "$GITHUB_ENV"
 
       # Lint, typecheck and tests already ran in the verify job.
-      - run: bash tools/web.sh publish --env "$WEB_ENV" --skip-checks
+      - name: Publish web app
+        run: |
+          bash tools/web.sh publish --env "$WEB_ENV" --skip-checks | tee publish.log
+          # web.sh publish ends with: env=<env> account=<id> site=<url> sha=<sha> (after the smoke check passes).
+          site=$(sed -n 's/.* site=\([^ ]*\) .*/\1/p' publish.log | tail -n 1)
+          [[ -n "$site" ]] || { echo "::error::Could not find the site URL in the publish output"; exit 1; }
+          {
+            echo "### Web deployed (\`$WEB_ENV\`)"
+            echo "| Environment | Site |"
+            echo "|---|---|"
+            echo "| $WEB_ENV | $site |"
+          } >> "$GITHUB_STEP_SUMMARY"
