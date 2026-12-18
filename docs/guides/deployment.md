@@ -1,6 +1,6 @@
 # Deployment
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-18_
 
 [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) builds and deploys the mobile apps (EAS Build with store submission) and the web app (S3 and CloudFront). It runs only when started manually. The branch you run it on decides the environment.
 
@@ -128,7 +128,7 @@ CI cannot answer prompts, and the build uses `--freeze-credentials`, so a CI bui
 - [ ] App Store Connect and Play Console records for `com.tourmgmt.app.test` ([§3](eas-build-and-release.md#3-create-the-store-records)), and `submit.test.ios.ascAppId` set in [`eas.json`](../../eas.json) (it is the placeholder `<ASC_APP_ID_TEST>` until then; iOS submit runs on `develop` fail in Resolve while it is). The `com.tourmgmt.app.dev` records stay, for [`development-store`](#dev-manual) builds.
 - [ ] iOS: distribution certificate, provisioning profile and App Store Connect API key ([§4](eas-build-and-release.md#4-credentials-and-push-setup)).
 - [ ] Android: upload keystore and Google Play service account key ([§4](eas-build-and-release.md#4-credentials-and-push-setup)).
-- [ ] Firebase and push: an Android app `com.tourmgmt.app.test`, its `google-services.json` as the `GOOGLE_SERVICES_JSON` file variable in the `preview` EAS environment, and its FCM V1 key in EAS credentials. The `.dev` app's file belongs in `development`. Follow the [Firebase and push setup guide](firebase-push-setup.md).
+- [ ] Firebase and push: an Android app `com.tourmgmt.app.test`, its `google-services.json` as the `GOOGLE_SERVICES_JSON` file variable in the `preview` EAS environment, and its FCM V1 key in EAS credentials. The `.dev` app's file belongs in `development`. Upload each file with [`google-services`](#google-services-file); follow the [Firebase and push setup guide](firebase-push-setup.md).
 - [ ] On a brand-new Play listing, the first Android upload is manual (see [First test run](#first-test-run)).
 
 **Done when** `npx eas-cli@latest credentials` shows the credentials for the `test` profile on both platforms, and `npx eas-cli@latest env:list preview` lists `GOOGLE_SERVICES_JSON`.
@@ -280,7 +280,7 @@ Rules:
 - **Variable types.** Values are written as plaintext string variables, because they are public and ship inside the app.
 - **Identity pool.** The backend currently has no identity pool, so `EXPO_PUBLIC_AWS_IDENTITY_POOL_ID` is removed until `identity-pool-id` appears in SSM. That path name is this repo's assumption; it is not yet part of the backend contract.
 - **Reviewer routing.** In `development` and `preview`, every `EXPO_PUBLIC_REVIEW_*` variable is removed. The Dev and Test apps have no reviewer routing; the reviewer signs in there as a normal user.
-- **Unmanaged variables.** `GOOGLE_SERVICES_JSON`, `EXPO_PUBLIC_SETUP_HMAC_KEY` and any other variable not in the table are never touched. Manage them in the EAS dashboard or with `eas env:set`, and select a single environment.
+- **Unmanaged variables.** `sync-eas` never touches `EXPO_PUBLIC_SETUP_HMAC_KEY`, `GOOGLE_SERVICES_JSON` or any other variable not in the table. Manage them in the EAS dashboard or with `eas env:set`, and select a single environment. `GOOGLE_SERVICES_JSON` has its own command, below.
 - **Shared variables.** When the script finds a variable it manages that is linked to the target environment and others, it first unlinks the target environment, leaving the value in the others as it was. It then recreates the variable for the target environment only (`split` or `unlink` in the summary). Until 2026-11-18 the backend variables were shared between `preview` and `production`, so the first `develop` run splits them. Unlinking uses `eas env:update`, which is deprecated. If a later `eas-cli` drops it, the run fails before any value is written.
 - **Verification.** After writing, the script lists the environment again and fails if anything differs from the expected state.
 
@@ -291,6 +291,24 @@ AWS_PROFILE=<dev> node tools/backend-config.mjs sync-eas --environment preview -
 ```
 
 For `production`, the profile must read both the prod and the test parameters; otherwise pass `TEST_PARAMS` and `PROD_PARAMS` as JSON from `aws ssm get-parameters-by-path --query 'Parameters[].[Name,Value]' --output json`.
+
+### `google-services` file
+
+`google-services` uploads a Firebase `google-services.json` as the EAS file variable `GOOGLE_SERVICES_JSON`. It is a separate command because the value is a file, not a backend value, and CI never runs it. It runs from a developer machine only, on the branch of the target environment.
+
+```sh
+node tools/backend-config.mjs google-services --environment preview --file ~/keys/test-google-services.json --dry-run
+node tools/backend-config.mjs google-services --environment preview --file ~/keys/test-google-services.json
+make eas-google-services EAS_ENV=preview FILE=~/keys/test-google-services.json   # same, through make
+```
+
+- **File.** `--file` accepts any file name, with or without a path. The default is `google-services.json` in the current directory.
+- **Type and visibility.** The variable is always `file` and `sensitive`, for the one environment you name. The script checks this after the upload and fails otherwise.
+- **Checks before the upload.** The file must be valid JSON with `project_info` and an Android client, and its package name must match the environment: `development` needs `com.tourmgmt.app.dev`, `preview` needs `com.tourmgmt.app.test` and `production` needs `com.tourmgmt.app`. A file from another variant is refused.
+- **Existing variable.** An existing `GOOGLE_SERVICES_JSON` in that environment is replaced. If it is also linked to other environments, the script unlinks the target first, so the other environments keep their file.
+- **Branch guard.** The same rules as `sync-eas` apply: `preview` is written only from `develop`, `production` only from `main`, and `development` only from a developer machine. `--dry-run` works from any branch. The command is refused in CI.
+
+`node tools/backend-config.mjs help` lists all commands without an error prefix.
 
 ### Web publish
 
@@ -413,6 +431,7 @@ _Out of scope for now. GitHub Free private repositories do not support branch pr
 | "may only be written from refs/heads/..." | Branch guard; run on the matching branch |
 | "development is synced manually from a developer machine" | `development` is never written from CI; run `make eas-sync-dev` locally |
 | "eas env:update failed" or "still linked" | `eas-cli` changed its unlink behaviour. Split the variable in the EAS dashboard (one variable per environment), then rerun |
+| `google-services`: "is for <package>, but the <env> environment needs <package>" | The file belongs to another variant; download the right `google-services.json` from its Firebase app |
 | "Unexpected eas env:list output" | `eas-cli` changed its list format; update the parser in `tools/backend-config.mjs` |
 | Permission error | Give the robot user a higher role |
 | Build fails on credentials | Run `npx eas-cli@latest credentials` locally for that profile and platform |

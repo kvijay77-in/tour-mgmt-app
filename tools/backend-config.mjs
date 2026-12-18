@@ -6,6 +6,14 @@
 //         development <- dev backend   (local only, never from CI)
 //         preview     <- test backend  (CI on develop)
 //         production  <- prod backend, plus EXPO_PUBLIC_REVIEW_* from the test backend (CI on main)
+//   node tools/backend-config.mjs google-services --environment development|preview|production
+//                                  [--file <path>] [--dry-run]
+//       Upload a google-services.json as the EAS file variable GOOGLE_SERVICES_JSON
+//       (type file, visibility sensitive). --file is any file name, with or without a path;
+//       default ./google-services.json in the current directory. The file must be valid JSON
+//       with the Android package of the target (development com.tourmgmt.app.dev, preview
+//       .test, production com.tourmgmt.app). Same branch rules as sync-eas (preview only from
+//       develop, production only from main); never from CI.
 //   node tools/backend-config.mjs web-env --env dev|test|prod [--read-ssm]
 //       Print KEY=VALUE lines for tools/web.sh (append to $GITHUB_ENV in CI).
 //   node tools/backend-config.mjs dotenv --env dev|test [--output .env.local] [--read-ssm]
@@ -28,11 +36,13 @@
 //   - A variable linked to several EAS environments is first unlinked from the target
 //     environment (its value in the other environments is kept), then recreated for the
 //     target only. Writing a shared variable would change every environment it is linked to.
-//   - Variables this script does not manage (GOOGLE_SERVICES_JSON, EXPO_PUBLIC_SETUP_HMAC_KEY,
-//     ...) are never touched.
+//   - Variables this script does not manage (EXPO_PUBLIC_SETUP_HMAC_KEY, ...) are never touched.
+//     GOOGLE_SERVICES_JSON is written only by the google-services command.
 
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // ---- Backend contract (handover: /tour-data-api/<env>/mgmt/*) --------------------------------
 
@@ -64,6 +74,14 @@ const EAS_TARGETS = {
   production: { backend: 'prod', review: 'test', branch: 'main', ci: true },
 };
 
+/** Android package each EAS environment's google-services.json must belong to (see app.config.ts). */
+const ANDROID_PACKAGE = {
+  development: 'com.tourmgmt.app.dev',
+  preview: 'com.tourmgmt.app.test',
+  production: 'com.tourmgmt.app',
+};
+const GOOGLE_SERVICES_VAR = 'GOOGLE_SERVICES_JSON';
+
 const IN_CI = process.env.GITHUB_ACTIONS === 'true';
 
 // ---- Helpers --------------------------------------------------------------------------------
@@ -75,13 +93,14 @@ function fail(message) {
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
-  const opts = { command, dryRun: false, readSsm: false, output: '.env.local' };
+  const opts = { command, dryRun: false, readSsm: false, output: '.env.local', file: 'google-services.json' };
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i];
     if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--read-ssm') opts.readSsm = true;
     else if (arg === '--environment' || arg === '--env') opts.target = rest[(i += 1)];
     else if (arg === '--output') opts.output = rest[(i += 1)];
+    else if (arg === '--file') opts.file = rest[(i += 1)] ?? '';
     else fail(`Unknown argument: ${arg}`);
   }
   return opts;
@@ -171,12 +190,14 @@ function desiredFor(target, existing) {
 
 // ---- eas-cli --------------------------------------------------------------------------------
 
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const easCommand = (process.env.EAS_CLI || 'npx --yes eas-cli@latest').split(/\s+/).filter(Boolean);
 
 function eas(args) {
   const [bin, ...pre] = easCommand;
   const res = spawnSync(bin, [...pre, ...args], {
     encoding: 'utf8',
+    cwd: REPO_ROOT, // eas-cli must run inside the project, whatever directory --file was given from
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
   });
@@ -230,15 +251,64 @@ function listVariables(target) {
   return project;
 }
 
+// ---- google-services ------------------------------------------------------------------------
+
+/** Check the file is a google-services.json for this environment's Android package. */
+function validateGoogleServices(target, file) {
+  const path = resolve(file);
+  if (!existsSync(path) || !statSync(path).isFile()) fail(`${file} does not exist or is not a file`);
+  let json;
+  try {
+    json = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    fail(`${file} is not valid JSON`);
+  }
+  const packages = (Array.isArray(json?.client) ? json.client : [])
+    .map((c) => c?.client_info?.android_client_info?.package_name)
+    .filter(Boolean);
+  if (!json?.project_info || !packages.length) fail(`${file} is not a google-services.json (no project_info or Android client)`);
+  const expected = ANDROID_PACKAGE[target];
+  if (!packages.includes(expected)) {
+    fail(`${file} is for ${packages.join(', ')}, but the ${target} environment needs ${expected}`);
+  }
+  return path;
+}
+
+function syncGoogleServices(target, file, dryRun) {
+  checkWriteGuard(target, dryRun);
+  if (IN_CI) fail('google-services uploads a local file; run it from a developer machine, never from CI');
+  if (!file) fail('--file needs a path');
+  const path = validateGoogleServices(target, file);
+
+  const cur = listVariables(target).find((v) => v.name === GOOGLE_SERVICES_VAR);
+  const shared = cur ? cur.environments.filter((e) => e !== target) : [];
+  const action = !cur ? 'create' : shared.length ? 'split' : 'update';
+  const note = shared.length ? ` (keeps its value in ${shared.join(', ')})` : '';
+  console.log(`${dryRun ? '[dry-run] ' : ''}${action.padEnd(9)} ${GOOGLE_SERVICES_VAR} <- ${path}${note}`);
+  if (dryRun) return;
+
+  if (shared.length) unlink(GOOGLE_SERVICES_VAR, target, shared);
+  eas([
+    'env:set', '--environment', target, '--name', GOOGLE_SERVICES_VAR, `--value=${path}`,
+    '--type', 'file', '--visibility', 'sensitive', '--scope', 'project', '--non-interactive',
+  ]);
+  const after = listVariables(target).find((v) => v.name === GOOGLE_SERVICES_VAR);
+  if (!after || after.type !== 'file' || after.visibility !== 'SENSITIVE' || after.environments.length !== 1) {
+    fail(`${GOOGLE_SERVICES_VAR} in ${target} is not a sensitive file variable for ${target} only after the upload`);
+  }
+  console.log(`EAS ${target}: ${GOOGLE_SERVICES_VAR} uploaded (file, sensitive)`);
+}
+
 // ---- sync-eas -------------------------------------------------------------------------------
 
 function currentBranchRef() {
   if (IN_CI) return process.env.GITHUB_REF ?? '';
-  const res = spawnSync('git', ['symbolic-ref', '-q', 'HEAD'], { encoding: 'utf8' });
+  const res = spawnSync('git', ['symbolic-ref', '-q', 'HEAD'], { encoding: 'utf8', cwd: REPO_ROOT });
   return res.status === 0 ? res.stdout.trim() : '';
 }
 
-function syncEas(target, dryRun) {
+/** Branch and CI rules for writing a target EAS environment; shared by every command that writes one. */
+function checkWriteGuard(target, dryRun) {
   if (!Object.hasOwn(EAS_TARGETS, target)) fail('--environment must be development, preview or production');
   const guard = EAS_TARGETS[target];
   if (!guard.ci) {
@@ -251,6 +321,10 @@ function syncEas(target, dryRun) {
       console.log(`Dry run on ${ref || 'detached HEAD'}; writes to ${target} are only allowed from ${required}`);
     }
   }
+}
+
+function syncEas(target, dryRun) {
+  checkWriteGuard(target, dryRun);
 
   const existing = new Map(listVariables(target).map((v) => [v.name, v]));
   const desired = desiredFor(target, existing);
@@ -391,14 +465,25 @@ function dotenv(target, output) {
 
 // ---- main -----------------------------------------------------------------------------------
 
-const USAGE =
-  'Usage: backend-config.mjs sync-eas --environment development|preview|production [--dry-run] [--read-ssm]' +
-  ' | web-env --env dev|test|prod [--read-ssm]' +
-  ' | dotenv --env dev|test [--output .env.local] [--read-ssm]';
+const USAGE = `Usage:
+  backend-config.mjs sync-eas --environment development|preview|production [--dry-run] [--read-ssm]
+  backend-config.mjs google-services --environment development|preview|production [--file <path>] [--dry-run]
+  backend-config.mjs web-env --env dev|test|prod [--read-ssm]
+  backend-config.mjs dotenv --env dev|test [--output .env.local] [--read-ssm]
+  backend-config.mjs help
+
+The header comment of tools/backend-config.mjs describes each command in detail.`;
+
+const [firstArg] = process.argv.slice(2);
+if (['help', '--help', '-h'].includes(firstArg)) {
+  console.log(USAGE);
+  process.exit(0);
+}
 
 const opts = parseArgs(process.argv.slice(2));
 if (opts.readSsm && IN_CI) fail('--read-ssm is for local use only; CI passes *_PARAMS from its own SSM read');
 if (opts.command === 'sync-eas') syncEas(opts.target, opts.dryRun);
+else if (opts.command === 'google-services') syncGoogleServices(opts.target, opts.file, opts.dryRun);
 else if (opts.command === 'web-env') webEnv(opts.target);
 else if (opts.command === 'dotenv') dotenv(opts.target, opts.output);
 else fail(USAGE);
