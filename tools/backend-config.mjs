@@ -12,7 +12,8 @@
 //       (type file, visibility sensitive). --file is any file name, with or without a path;
 //       default ./google-services.json in the current directory. The file must be valid JSON
 //       with the Android package of the target (development com.tourmgmt.app.dev, preview
-//       .test, production com.tourmgmt.app). Local only, never from CI.
+//       .test, production com.tourmgmt.app). Same branch rules as sync-eas (preview only from
+//       develop, production only from main); never from CI.
 //   node tools/backend-config.mjs web-env --env dev|test|prod [--read-ssm]
 //       Print KEY=VALUE lines for tools/web.sh (append to $GITHUB_ENV in CI).
 //   node tools/backend-config.mjs dotenv --env dev|test [--output .env.local] [--read-ssm]
@@ -274,7 +275,7 @@ function validateGoogleServices(target, file) {
 }
 
 function syncGoogleServices(target, file, dryRun) {
-  if (!Object.hasOwn(EAS_TARGETS, target)) fail('--environment must be development, preview or production');
+  checkWriteGuard(target, dryRun);
   if (IN_CI) fail('google-services uploads a local file; run it from a developer machine, never from CI');
   if (!file) fail('--file needs a path');
   const path = validateGoogleServices(target, file);
@@ -302,11 +303,12 @@ function syncGoogleServices(target, file, dryRun) {
 
 function currentBranchRef() {
   if (IN_CI) return process.env.GITHUB_REF ?? '';
-  const res = spawnSync('git', ['symbolic-ref', '-q', 'HEAD'], { encoding: 'utf8' });
+  const res = spawnSync('git', ['symbolic-ref', '-q', 'HEAD'], { encoding: 'utf8', cwd: REPO_ROOT });
   return res.status === 0 ? res.stdout.trim() : '';
 }
 
-function syncEas(target, dryRun) {
+/** Branch and CI rules for writing a target EAS environment; shared by every command that writes one. */
+function checkWriteGuard(target, dryRun) {
   if (!Object.hasOwn(EAS_TARGETS, target)) fail('--environment must be development, preview or production');
   const guard = EAS_TARGETS[target];
   if (!guard.ci) {
@@ -319,6 +321,10 @@ function syncEas(target, dryRun) {
       console.log(`Dry run on ${ref || 'detached HEAD'}; writes to ${target} are only allowed from ${required}`);
     }
   }
+}
+
+function syncEas(target, dryRun) {
+  checkWriteGuard(target, dryRun);
 
   const existing = new Map(listVariables(target).map((v) => [v.name, v]));
   const desired = desiredFor(target, existing);

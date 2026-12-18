@@ -75,7 +75,7 @@ npx eas-cli@latest env:set --name GOOGLE_SERVICES_JSON --type file --value ./goo
 
 Use `--environment development` for Dev and `--environment production` for Production.
 
-Or let the script do it. It checks the JSON and the package name for the environment, then sets a sensitive file variable for that environment only (it unlinks a shared variable first). `--file` takes any file name, with or without a path, and defaults to `./google-services.json`:
+Or let the script do it. It applies the same branch rules as the EAS sync (`preview` only from `develop`, `production` only from `main`), checks the JSON and the package name for the environment, then sets a sensitive file variable for that environment only (it unlinks a shared variable first). `--file` takes any file name, with or without a path, and defaults to `./google-services.json`:
 
 ```sh
 node tools/backend-config.mjs google-services --environment preview --file ~/keys/test-google-services.json --dry-run

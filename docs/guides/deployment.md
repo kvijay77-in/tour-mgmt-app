@@ -294,7 +294,7 @@ For `production`, the profile must read both the prod and the test parameters; o
 
 ### `google-services` file
 
-`google-services` uploads a Firebase `google-services.json` as the EAS file variable `GOOGLE_SERVICES_JSON`. It is a separate command because the value is a file, not a backend value, and CI never runs it. It runs from a developer machine only.
+`google-services` uploads a Firebase `google-services.json` as the EAS file variable `GOOGLE_SERVICES_JSON`. It is a separate command because the value is a file, not a backend value, and CI never runs it. It runs from a developer machine only, on the branch of the target environment.
 
 ```sh
 node tools/backend-config.mjs google-services --environment preview --file ~/keys/test-google-services.json --dry-run
@@ -306,7 +306,7 @@ make eas-google-services EAS_ENV=preview FILE=~/keys/test-google-services.json  
 - **Type and visibility.** The variable is always `file` and `sensitive`, for the one environment you name. The script checks this after the upload and fails otherwise.
 - **Checks before the upload.** The file must be valid JSON with `project_info` and an Android client, and its package name must match the environment: `development` needs `com.tourmgmt.app.dev`, `preview` needs `com.tourmgmt.app.test` and `production` needs `com.tourmgmt.app`. A file from another variant is refused.
 - **Existing variable.** An existing `GOOGLE_SERVICES_JSON` in that environment is replaced. If it is also linked to other environments, the script unlinks the target first, so the other environments keep their file.
-- **Branch.** There is no branch guard, because the file comes from your machine, but it is refused in CI.
+- **Branch guard.** The same rules as `sync-eas` apply: `preview` is written only from `develop`, `production` only from `main`, and `development` only from a developer machine. `--dry-run` works from any branch. The command is refused in CI.
 
 `node tools/backend-config.mjs help` lists all commands without an error prefix.
 
