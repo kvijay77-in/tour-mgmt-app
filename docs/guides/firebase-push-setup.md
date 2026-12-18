@@ -75,6 +75,14 @@ npx eas-cli@latest env:set --name GOOGLE_SERVICES_JSON --type file --value ./goo
 
 Use `--environment development` for Dev and `--environment production` for Production.
 
+Or let the script do it. It checks the JSON and the package name for the environment, then sets a sensitive file variable for that environment only (it unlinks a shared variable first). `--file` takes any file name, with or without a path, and defaults to `./google-services.json`:
+
+```sh
+node tools/backend-config.mjs google-services --environment preview --file ~/keys/test-google-services.json --dry-run
+node tools/backend-config.mjs google-services --environment preview --file ~/keys/test-google-services.json
+# or: make eas-google-services EAS_ENV=preview FILE=~/keys/test-google-services.json
+```
+
 - `--type file` is required. Without it, EAS stores the path text instead of the file, and the build fails in Prebuild with `"google-services.json" is missing`.
 - `--visibility sensitive`, not `secret`: the contents are compiled into the app, so `secret` protects nothing and makes EAS warn about hidden values in the app config.
 - Give exactly one `--environment`. A variable linked to several environments has the same value in all of them.
