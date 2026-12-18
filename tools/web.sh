@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Web hosting infra deploy and publish. Usage: tools/web.sh infra|publish --env dev|test|prod [--dry-run] [--skip-checks]
+# Web hosting infra deploy, publish and info. Usage: tools/web.sh infra|publish|info --env dev|test|prod [--dry-run] [--skip-checks]
+# info is read-only: it prints one table (name, type, ARN) of the stack resources and the shared GitHub OIDC providers.
 set -euo pipefail
 
 CMD="${1:-}"; shift || true
@@ -12,7 +13,7 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-[[ "$CMD" == "infra" || "$CMD" == "publish" ]] || { echo "Usage: $0 infra|publish --env dev|test|prod [--dry-run] [--skip-checks]" >&2; exit 2; }
+[[ "$CMD" == "infra" || "$CMD" == "publish" || "$CMD" == "info" ]] || { echo "Usage: $0 infra|publish|info --env dev|test|prod [--dry-run] [--skip-checks]" >&2; exit 2; }
 [[ "$ENV_NAME" == "dev" || "$ENV_NAME" == "test" || "$ENV_NAME" == "prod" ]] || { echo "--env must be dev, test or prod" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -56,6 +57,55 @@ export AWS_REGION="$REGION" AWS_DEFAULT_REGION="$REGION"
 
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 [[ "$ACCOUNT" == "$EXPECTED_ACCOUNT" ]] || { echo "Wrong AWS account: got $ACCOUNT, expected $EXPECTED_ACCOUNT" >&2; exit 1; }
+
+if [[ "$CMD" == "info" ]]; then
+  # Read-only. One table: name, type, ARN. Stack resources first, then shared resources the stack uses but does not own.
+  arn_of() { # type physical-id -> ARN (or "-" when the type has none)
+    case "$1" in
+      AWS::S3::Bucket) echo "arn:aws:s3:::$2" ;;
+      AWS::CloudFront::Distribution) echo "arn:aws:cloudfront::${ACCOUNT}:distribution/$2" ;;
+      AWS::CloudFront::OriginAccessControl) echo "arn:aws:cloudfront::${ACCOUNT}:origin-access-control/$2" ;;
+      AWS::CloudFront::CachePolicy) echo "arn:aws:cloudfront::${ACCOUNT}:cache-policy/$2" ;;
+      AWS::CloudFront::ResponseHeadersPolicy) echo "arn:aws:cloudfront::${ACCOUNT}:response-headers-policy/$2" ;;
+      AWS::IAM::Role) echo "arn:aws:iam::${ACCOUNT}:role/$2" ;;
+      *) echo "-" ;;
+    esac
+  }
+  echo "env=${ENV_NAME} account=${ACCOUNT} region=${REGION} stack=${STACK}"
+  ROWS="$(mktemp)"; trap 'rm -f "$ROWS"' EXIT
+  printf 'NAME\tTYPE\tARN\n' > "$ROWS"
+
+  if RES="$(aws cloudformation describe-stack-resources --stack-name "$STACK" \
+      --query 'StackResources[].[LogicalResourceId,ResourceType,PhysicalResourceId]' --output text 2>&1)"; then
+    while IFS=$'\t' read -r lid typ pid; do
+      [[ -n "$lid" ]] && printf '%s\t%s\t%s\n' "$lid" "$typ" "$(arn_of "$typ" "$pid")" >> "$ROWS"
+    done <<<"$RES"
+    SITE_URL="$(aws cloudformation describe-stacks --stack-name "$STACK" \
+      --query "Stacks[0].Outputs[?OutputKey=='SiteUrl'].OutputValue | [0]" --output text 2>/dev/null || true)"
+    OIDC_ARN="$(aws cloudformation describe-stacks --stack-name "$STACK" \
+      --query "Stacks[0].Parameters[?ParameterKey=='GitHubOidcProviderArn'].ParameterValue | [0]" --output text 2>/dev/null || true)"
+  else
+    echo "Stack $STACK not readable in $REGION (not deployed, wrong name or region, or no cloudformation access): ${RES}" >&2
+    SITE_URL=""; OIDC_ARN=""
+  fi
+
+  # Shared, account-level resources: not owned by this stack, so list them from IAM and mark the one the stack trusts.
+  if PROVIDERS="$(aws iam list-open-id-connect-providers --query 'OpenIDConnectProviderList[].Arn' --output text 2>&1)"; then
+    for arn in $PROVIDERS; do
+      mark=""; [[ "$arn" == "$OIDC_ARN" ]] && mark=" (used by this stack)"
+      printf '%s\t%s\t%s\n' "${arn##*/}${mark}" "AWS::IAM::OIDCProvider (shared)" "$arn" >> "$ROWS"
+    done
+    if [[ -n "$OIDC_ARN" && "$OIDC_ARN" != "None" && " $PROVIDERS " != *" $OIDC_ARN "* ]]; then
+      printf '%s\t%s\t%s\n' "MISSING (stack parameter)" "AWS::IAM::OIDCProvider (shared)" "$OIDC_ARN" >> "$ROWS"
+    fi
+  else
+    echo "OIDC providers not readable (needs iam:ListOpenIDConnectProviders): ${PROVIDERS}" >&2
+  fi
+
+  column -t -s $'\t' "$ROWS"
+  [[ -n "${SITE_URL:-}" && "$SITE_URL" != "None" ]] && echo && echo "SiteUrl: $SITE_URL"
+  exit 0
+fi
 
 if [[ "$CMD" == "infra" ]]; then
   [[ "$IN_CI" != "true" ]] || { echo "infra is not allowed in CI" >&2; exit 1; }

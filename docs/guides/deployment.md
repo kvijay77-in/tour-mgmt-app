@@ -330,6 +330,21 @@ Verified results (dev, 2026-10-05):
 - CloudFront passes `x-amz-meta-source-sha`, so the smoke check on the sha works as designed.
 - Spot check: `curl -sI <SiteUrl>/` and `curl -sI <SiteUrl>/_expo/static/js/web/<hashed>.js`.
 
+### Web info (check what exists)
+
+`make web-info` prints one table of what exists for an environment: name, type and ARN. It only reads, so it is safe to run at any time, in any environment:
+
+```sh
+make web-info ENV=test AWS_PROFILE=<dev>      # or: bash tools/web.sh info --env test
+```
+
+It needs `AWS_PROFILE` and `WEB_AWS_ACCOUNT_ID` in `.env.web.<env>.local` (the same account guard as the other commands). The table has two kinds of rows, followed by the `SiteUrl`:
+
+- **Stack resources:** everything in `tour-mgmt-web-<env>` (bucket, distribution, policies, publisher role), each with its ARN. A resource type with no ARN, such as the bucket policy, shows `-`.
+- **Shared resources:** the GitHub OIDC providers in the account, which may belong to another stack or to none. The one this stack trusts is marked `(used by this stack)`. If the stack's `GitHubOidcProviderArn` parameter names a provider that does not exist, a `MISSING` row shows it.
+
+If your profile cannot read a part, a message names the missing access and the rest still prints. Full output needs `cloudformation:DescribeStacks`, `cloudformation:DescribeStackResources` and `iam:ListOpenIDConnectProviders`; an admin profile has them. `infra` and `publish` are unchanged.
+
 ### CSP
 
 The stack sends `Content-Security-Policy-Report-Only` while `WEB_CSP_MODE=REPORT_ONLY`. Once QA sees no violations, set `ENFORCE` in `.env.web.<env>.local` and run `make web-infra` again.
@@ -439,7 +454,7 @@ _Out of scope for now. GitHub Free private repositories do not support branch pr
 | **Web** | |
 | "CI publish to test requires refs/heads/develop" | Branch guard in `tools/web.sh` |
 | "dev is published manually only, not from CI" | Publish dev with `make web-publish ENV=dev` |
-| "Missing stack outputs" | Wrong stack name or region, or the hosting stack is not deployed |
+| "Missing stack outputs" | Wrong stack name or region, or the hosting stack is not deployed; `make web-info` shows what exists |
 | No `PublisherRoleArn` output | The OIDC keys were empty when the stack was deployed ([step 4](#4-web-hosting-stack)) |
 | CORS error in the browser | The `SiteUrl` changed (for example after the stack was recreated); [send it to the backend team](#5-cors-handoff) |
 | Smoke check fails on sha | Usually an old cached `index.html`; wait for the invalidation and retry |

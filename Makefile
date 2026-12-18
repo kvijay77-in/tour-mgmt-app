@@ -1,10 +1,13 @@
 ENV ?= dev
 export AWS_PROFILE
 
-.PHONY: web-infra web-publish env-local eas-sync-dev eas-google-services
+.PHONY: web-infra web-publish web-info env-local eas-sync-dev eas-google-services
 
 web-infra:
 	bash tools/web.sh infra --env $(ENV)
+
+web-info:
+	bash tools/web.sh info --env $(ENV)
 
 web-publish:
 	bash tools/web.sh publish --env $(ENV) $(if $(DRY_RUN),--dry-run,)
