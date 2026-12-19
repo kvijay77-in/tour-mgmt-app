@@ -5,6 +5,7 @@
  * See docs/design/payments.md § Offline payments.
  */
 
+import DatePickerField from '../common/DatePickerField';
 import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -120,16 +121,14 @@ export default function OfflinePaymentDialog({ tourId, target, onChanged, onClos
                   value={draft.reference}
                 />
                 {errors.reference ? <Text style={styles.errorText}>{errors.reference}</Text> : null}
-                <Text style={styles.muted}>Payment date (YYYY-MM-DD)</Text>
-                <TextInput
-                  accessibilityLabel="Payment date"
-                  autoCorrect={false}
-                  editable={!isSaving}
-                  onChangeText={(paidOn) => setDraft({ ...draft, paidOn })}
-                  style={[styles.input, errors.paidOn ? styles.inputError : null]}
+                <DatePickerField
+                  disabled={isSaving}
+                  error={errors.paidOn}
+                  label="Payment date"
+                  onChange={(paidOn) => setDraft({ ...draft, paidOn })}
                   value={draft.paidOn}
+                  variant="stacked"
                 />
-                {errors.paidOn ? <Text style={styles.errorText}>{errors.paidOn}</Text> : null}
               </>
             )}
             {isOffline && !isRecorded ? <StatusBanner kind="warning" message="Payments require a connection." /> : null}

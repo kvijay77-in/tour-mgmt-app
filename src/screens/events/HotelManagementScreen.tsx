@@ -8,6 +8,7 @@
  * See docs/Event-Engine-Design.md § HotelManagementScreen.
  */
 
+import DatePickerField from '../../components/common/DatePickerField';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -231,17 +232,14 @@ export default function HotelManagementScreen({ navigation }: HotelManagementScr
         <Text style={styles.sectionTitle}>Rooms {selectedHotel ? `· ${selectedHotel.name}` : ''}</Text>
         <View style={styles.formRow}>
           <View style={styles.formCell}>
-            <Text style={styles.label}>Night (YYYY-MM-DD)</Text>
-            <TextInput
-              accessibilityLabel="Stay date"
-              editable={!nightDisabled}
-              onChangeText={setStayDate}
-              placeholder="2026-02-12"
-              placeholderTextColor={COLORS.textDisabled}
-              style={[styles.input, !validStayDate && styles.inputError, nightDisabled && styles.disabled]}
+            <DatePickerField
+              disabled={nightDisabled}
+              error={!validStayDate ? 'Choose a valid date.' : undefined}
+              label="Night"
+              onChange={setStayDate}
               value={stayDate}
+              variant="stacked"
             />
-            {!validStayDate ? <Text style={styles.errorText}>Enter a valid date as YYYY-MM-DD.</Text> : null}
           </View>
           <View style={styles.formCell}>
             <Text style={styles.label}>Allocate a rider for this night</Text>

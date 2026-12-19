@@ -20,6 +20,7 @@ import { findActivityOverride } from '../../utils/eventActivity';
 import { isApplicantEvent, isStaffOnlyEffect } from '../../utils/eventEffects';
 import { activityWindow, formatOccurrenceLabel, occurrenceWindow, validateDateRange } from '../../utils/eventWindows';
 import { buildOverrideRequest, OverrideForm, removesOverride } from '../../utils/overrideRequest';
+import DatePickerField from '../common/DatePickerField';
 import StatusBanner from './StatusBanner';
 import TypeCodeMultiSelect, { formatTypeCodeNames } from './TypeCodeMultiSelect';
 
@@ -239,18 +240,17 @@ export default function ActivityOverrideEditor({
               ['Closes on', closesOn, setClosesOn, inheritedWindow.closesOn],
             ] as const).map(([label, value, setValue, inherited]) => (
               <View key={label} style={styles.dateCell}>
-                <Text style={styles.label}>{label} (YYYY-MM-DD)</Text>
-                <TextInput
-                  accessibilityLabel={label}
-                  editable={!fieldsDisabled}
-                  onChangeText={(text) => {
+                <DatePickerField
+                  label={label}
+                  value={value}
+                  onChange={(text) => {
                     setValue(text);
                     setWindowError(null);
                   }}
+                  disabled={fieldsDisabled}
                   placeholder={inherited}
-                  placeholderTextColor={COLORS.textDisabled}
-                  style={[styles.input, windowError ? styles.inputError : null]}
-                  value={value}
+                  error={windowError ? ' ' : undefined}
+                  clearable
                 />
               </View>
             ))}

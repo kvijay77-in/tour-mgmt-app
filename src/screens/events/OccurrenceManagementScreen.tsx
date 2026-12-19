@@ -5,6 +5,7 @@
  * quick toggles. Online-only. See docs/Event-Engine-Design.md § Screens.
  */
 
+import DatePickerField from '../../components/common/DatePickerField';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -694,34 +695,28 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
         {createErrors.form ? <StatusBanner kind="error" message={createErrors.form} /> : null}
         <View style={styles.formRow}>
           <View style={styles.formCell}>
-            <Text style={styles.label}>{isRange ? 'From date' : 'Start date'} (YYYY-MM-DD)</Text>
-            <TextInput
-              accessibilityLabel={isRange ? 'From date' : 'Start date'}
-              editable={!disabled}
-              onChangeText={(date) => update({
+            <DatePickerField
+              disabled={disabled}
+              error={createErrors.date}
+              label={isRange ? 'From date' : 'Start date'}
+              variant="stacked"
+              onChange={(date) => update({
                 date,
                 linkedOccurrenceRef: null,
                 ...(isRange || createForm.endEdited ? {} : { toDate: date }),
               })}
-              placeholder="2026-02-12"
-              placeholderTextColor={COLORS.textDisabled}
-              style={[styles.input, createErrors.date ? styles.inputError : null]}
               value={createForm.date}
             />
-            {createErrors.date ? <Text style={styles.errorText}>{createErrors.date}</Text> : null}
           </View>
           <View style={styles.formCell}>
-            <Text style={styles.label}>{isRange ? 'To date' : 'End date'} (YYYY-MM-DD)</Text>
-            <TextInput
-              accessibilityLabel={isRange ? 'To date' : 'End date'}
-              editable={!disabled}
-              onChangeText={(toDate) => update({ toDate, endEdited: true })}
-              placeholder="2026-02-20"
-              placeholderTextColor={COLORS.textDisabled}
-              style={[styles.input, createErrors.toDate ? styles.inputError : null]}
+            <DatePickerField
+              disabled={disabled}
+              error={createErrors.toDate}
+              label={isRange ? 'To date' : 'End date'}
+              onChange={(toDate) => update({ toDate, endEdited: true })}
               value={createForm.toDate}
+              variant="stacked"
             />
-            {createErrors.toDate ? <Text style={styles.errorText}>{createErrors.toDate}</Text> : null}
           </View>
           <View style={styles.formCellSmall}>
             <Text style={styles.label}>Sequence</Text>
@@ -791,17 +786,15 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
       <View style={styles.innerPanel}>
         <Text style={styles.panelTitle}>Edit occurrence</Text>
         {editError ? <StatusBanner kind="error" message={editError} /> : null}
-        <Text style={styles.label}>End date (YYYY-MM-DD)</Text>
-        <TextInput
-          accessibilityLabel="End date"
-          editable={!disabled}
-          onChangeText={(endDate) => {
+        <DatePickerField
+          disabled={disabled}
+          label="End date"
+          onChange={(endDate) => {
             setEditError(null);
             setEditForm((current) => (current ? { ...current, endDate } : current));
           }}
-          placeholderTextColor={COLORS.textDisabled}
-          style={styles.input}
           value={editForm.endDate}
+          variant="stacked"
         />
         <SelfServiceChoiceField
           value={editForm.selfService}

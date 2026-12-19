@@ -58,6 +58,7 @@ import { hasPermission } from '../../utils/permissions';
 import ActivityEffectFields from '../../components/events/ActivityEffectFields';
 import ActivityPaymentFields from '../../components/events/ActivityPaymentFields';
 import ScreenHeader from '../../components/common/ScreenHeader';
+import DatePickerField from '../../components/common/DatePickerField';
 import { FormTextField, FormToggle, RuleSelectorField } from '../../components/events/FormFields';
 import StatusBanner from '../../components/events/StatusBanner';
 import TypeCodeMultiSelect, { useIdCodeTypeOptions } from '../../components/events/TypeCodeMultiSelect';
@@ -798,17 +799,17 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
           <Text style={styles.hint}>Participants cannot change once the event has occurrences.</Text>
         ) : null}
       </View>
-      <FormTextField
-        label="Start date (YYYY-MM-DD)"
+      <DatePickerField
+        label="Start date"
         value={form.startDate}
-        onChangeText={(value) => setField('startDate', value)}
-        editable={!inputsDisabled}
+        onChange={(value) => setField('startDate', value)}
+        disabled={inputsDisabled}
       />
-      <FormTextField
-        label="End date (YYYY-MM-DD)"
+      <DatePickerField
+        label="End date"
         value={form.endDate}
-        onChangeText={(value) => setField('endDate', value)}
-        editable={!inputsDisabled}
+        onChange={(value) => setField('endDate', value)}
+        disabled={inputsDisabled}
         error={errors.dates}
       />
       {original && !original.startDate && !isViewMode ? (

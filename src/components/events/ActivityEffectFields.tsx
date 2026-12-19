@@ -18,6 +18,7 @@ import {
 import { APPLICANT_STATUS_LABELS, APPLICANT_STATUSES } from '../../utils/applicantStatus';
 import { EFFECT_LABELS, effectAllowsOptOut, effectOf, effectsForScope } from '../../utils/eventEffects';
 import InputFieldsEditor from './InputFieldsEditor';
+import DatePickerField from '../common/DatePickerField';
 import { ApplicantStatusChips, formStyles, FormTextField, RuleSelectorField, SelectField } from './FormFields';
 
 interface ActivityEffectFieldsProps {
@@ -138,21 +139,23 @@ export default function ActivityEffectFields({
           />
         </View>
         <View style={wide ? styles.flex : undefined}>
-          <FormTextField
-            label="Opens on (YYYY-MM-DD, optional)"
+          <DatePickerField
+            label="Opens on (optional)"
             value={activity.opensOn ?? ''}
-            onChangeText={(opensOn) => onChange({ opensOn })}
-            editable={!disabled}
+            onChange={(opensOn) => onChange({ opensOn })}
+            disabled={disabled}
             placeholder="Occurrence start"
+            clearable
           />
         </View>
         <View style={wide ? styles.flex : undefined}>
-          <FormTextField
-            label="Closes on (YYYY-MM-DD, optional)"
+          <DatePickerField
+            label="Closes on (optional)"
             value={activity.closesOn ?? ''}
-            onChangeText={(closesOn) => onChange({ closesOn })}
-            editable={!disabled}
+            onChange={(closesOn) => onChange({ closesOn })}
+            disabled={disabled}
             placeholder="Occurrence end"
+            clearable
           />
         </View>
       </View>

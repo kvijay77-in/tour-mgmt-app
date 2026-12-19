@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import ScreenHeader, { HeaderTextButton } from '../../components/common/ScreenHeader';
 import StatusBanner from '../../components/events/StatusBanner';
-import LabelledInput from '../../components/payments/LabelledInput';
+import DatePickerField from '../../components/common/DatePickerField';
 import { reconciliationStyles as shared } from '../../components/payments/reconciliationStyles';
 import { COLORS } from '../../constants/colors';
 import { useOffline } from '../../context/OfflineContext';
@@ -120,21 +120,21 @@ export default function ReconciliationReportScreen({ onBack }: { onBack: () => v
         {isOffline ? <StatusBanner kind="warning" message="Payments require a connection." /> : null}
         {error ? <StatusBanner kind="error" message={error} primaryAction={{ label: 'Retry', onPress: show }} /> : null}
         <View style={[shared.row, styles.dates]}>
-          <LabelledInput
+          <DatePickerField
+            clearable
             error={errors.from}
             label="Statement lines from"
-            onChangeText={(from) => setDraft((current) => ({ ...current, from }))}
-            onSubmitEditing={show}
-            placeholder="YYYY-MM-DD"
+            onChange={(from) => setDraft((current) => ({ ...current, from }))}
             value={draft.from}
+            variant="filter"
           />
-          <LabelledInput
+          <DatePickerField
+            clearable
             error={errors.to}
             label="To"
-            onChangeText={(to) => setDraft((current) => ({ ...current, to }))}
-            onSubmitEditing={show}
-            placeholder="YYYY-MM-DD"
+            onChange={(to) => setDraft((current) => ({ ...current, to }))}
             value={draft.to}
+            variant="filter"
           />
           <TouchableOpacity accessibilityRole="button" disabled={isOffline} onPress={show} style={[shared.button, isOffline && shared.disabled]}>
             <Text style={shared.buttonText}>Show</Text>

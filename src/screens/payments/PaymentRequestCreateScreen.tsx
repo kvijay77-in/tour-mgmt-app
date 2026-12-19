@@ -29,6 +29,7 @@ import { useTour } from '../../context/TourContext';
 import { listAllApplicants } from '../../services/api/applicantsApi';
 import { describeUnexpectedEventError } from '../../services/api/eventsApi';
 import { listTourRiderNames } from '../../services/api/nameDirectoryApi';
+import DatePickerField from '../../components/common/DatePickerField';
 import { createPaymentRequests, getPaymentSettings } from '../../services/api/paymentsApi';
 import { ParticipantScope } from '../../types/models';
 import type { CreatePaymentRequestsRequest } from '../../types/payments';
@@ -241,7 +242,7 @@ export default function PaymentRequestCreateScreen({ onBack }: Props) {
       {failure ? <StatusBanner kind="error" message={failure} /> : null}
       <Field error={errors.title} label="Title" maxLength={MAX_TITLE_LENGTH} onChangeText={(title) => edit({ title })} value={draft.title} />
       <Field error={errors.amount} label="Amount per participant (₹)" onChangeText={(amount) => edit({ amount })} value={draft.amount} />
-      <Field error={errors.expiresOn} label="Payable until" onChangeText={(expiresOn) => edit({ expiresOn })} placeholder="YYYY-MM-DD" value={draft.expiresOn} />
+      <DatePickerField error={errors.expiresOn} label="Payable until" onChange={(expiresOn) => edit({ expiresOn })} value={draft.expiresOn} />
       <Field error={errors.notes} label="Notes (optional)" maxLength={MAX_NOTES_LENGTH} multiline onChangeText={(notes) => edit({ notes })} value={draft.notes} />
     </View>
   );

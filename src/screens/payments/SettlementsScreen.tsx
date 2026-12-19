@@ -9,7 +9,7 @@ import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, useWindow
 import ScreenHeader, { HeaderIconButton } from '../../components/common/ScreenHeader';
 import StatusBanner from '../../components/events/StatusBanner';
 import FilterChips from '../../components/payments/FilterChips';
-import LabelledInput from '../../components/payments/LabelledInput';
+import DatePickerField from '../../components/common/DatePickerField';
 import ListFooter from '../../components/payments/ListFooter';
 import { reconciliationStyles as shared } from '../../components/payments/reconciliationStyles';
 import ToneBadge from '../../components/payments/ToneBadge';
@@ -112,21 +112,21 @@ export default function SettlementsScreen({ onBack, onOpenSettlement }: Props) {
         value={filters.status ?? ''}
       />
       <View style={[shared.row, styles.dates]}>
-        <LabelledInput
+        <DatePickerField
+          clearable
           error={errors.from}
           label="Settled from"
-          onChangeText={(from) => setDraft((current) => ({ ...current, from }))}
-          onSubmitEditing={applyPeriod}
-          placeholder="YYYY-MM-DD"
+          onChange={(from) => setDraft((current) => ({ ...current, from }))}
           value={draft.from}
+          variant="filter"
         />
-        <LabelledInput
+        <DatePickerField
+          clearable
           error={errors.to}
           label="Settled to"
-          onChangeText={(to) => setDraft((current) => ({ ...current, to }))}
-          onSubmitEditing={applyPeriod}
-          placeholder="YYYY-MM-DD"
+          onChange={(to) => setDraft((current) => ({ ...current, to }))}
           value={draft.to}
+          variant="filter"
         />
         <TouchableOpacity accessibilityRole="button" onPress={applyPeriod} style={shared.button}>
           <Text style={shared.buttonText}>Apply</Text>

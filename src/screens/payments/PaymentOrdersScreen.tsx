@@ -5,6 +5,7 @@
  * See docs/design/payments.md § Dashboard and orders.
  */
 
+import DatePickerField from '../../components/common/DatePickerField';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -343,21 +344,21 @@ export default function PaymentOrdersScreen({ onBack, onOpenOrder }: Props) {
               onSubmit={submit}
               value={draft.participantId}
             />
-            <FilterInput
+            <DatePickerField
+              clearable
               error={errors.from}
               label="Created from"
-              onChangeText={(from) => edit({ from })}
-              onSubmit={submit}
-              placeholder="YYYY-MM-DD"
+              onChange={(from) => edit({ from })}
               value={draft.from}
+              variant="filter"
             />
-            <FilterInput
+            <DatePickerField
+              clearable
               error={errors.to}
               label="Created to"
-              onChangeText={(to) => edit({ to })}
-              onSubmit={submit}
-              placeholder="YYYY-MM-DD"
+              onChange={(to) => edit({ to })}
               value={draft.to}
+              variant="filter"
             />
           </View>
           <View style={styles.searchRow}>

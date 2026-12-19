@@ -44,6 +44,7 @@ import {
 } from '../../utils/rideSelfService';
 import { getEventErrorMessage } from '../../constants/eventMessages';
 import ScreenHeader from '../../components/common/ScreenHeader';
+import DatePickerField from '../../components/common/DatePickerField';
 
 const TAG = 'TourManagementScreen';
 
@@ -445,8 +446,8 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
           <Field label="Tour ID" value={form.tourId} onChangeText={(value) => updateField('tourId', value)} disabled={!isNew || readOnly || isSaving} />
           <Field label="Name" value={form.name} onChangeText={(value) => updateField('name', value)} disabled={readOnly || isSaving} />
           <View style={styles.fieldRow}>
-            <Field label="Start date" value={form.startDate} onChangeText={(value) => updateField('startDate', value)} disabled={readOnly || isSaving} />
-            <Field label="End date" value={form.endDate} onChangeText={(value) => updateField('endDate', value)} disabled={readOnly || isSaving} />
+            <DatePickerField label="Start date" value={form.startDate} onChange={(value) => updateField('startDate', value)} disabled={readOnly || isSaving} />
+            <DatePickerField label="End date" value={form.endDate} onChange={(value) => updateField('endDate', value)} disabled={readOnly || isSaving} />
           </View>
           <Field label="Ride count" value={form.rideCount} onChangeText={(value) => updateField('rideCount', value)} keyboardType="numeric" disabled={readOnly || isSaving} />
           <Field label="Description (optional)" value={form.description} onChangeText={(value) => updateField('description', value)} disabled={readOnly || isSaving} multiline />
@@ -533,7 +534,7 @@ export default function TourManagementScreen({ readOnly, onClose }: TourManageme
               <Field label="Ride name" value={activeRide.name} onChangeText={(value) => updateRideField('name', value)} disabled={!canEditActiveRide || isSaving} />
               <Field label="Ride number" value={String(activeRide.rideNo)} onChangeText={(value) => updateRideField('rideNo', value)} keyboardType="numeric" disabled={!canEditActiveRide || isSaving} />
             </View>
-            <Field label="Date" value={activeRide.date} onChangeText={(value) => updateRideField('date', value)} disabled={!canEditActiveRide || isSaving} />
+            <DatePickerField label="Date" value={activeRide.date} onChange={(value) => updateRideField('date', value)} disabled={!canEditActiveRide || isSaving} />
             <View style={styles.fieldRow}>
               <Field label="Start from" value={activeRide.startLocation} onChangeText={(value) => updateRideField('startLocation', value)} disabled={!canEditActiveRide || isSaving} />
               <Field label="Finish at" value={activeRide.finishLocation} onChangeText={(value) => updateRideField('finishLocation', value)} disabled={!canEditActiveRide || isSaving} />

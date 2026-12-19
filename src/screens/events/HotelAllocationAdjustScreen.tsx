@@ -34,6 +34,7 @@ import { Hotel, RoomAllocation } from '../../types/models';
 import { AppStackParamList } from '../../types/navigation';
 import { isValidDateString } from '../../utils/eventActivity';
 import { logger } from '../../utils/logger';
+import DatePickerField from '../../components/common/DatePickerField';
 import ScreenHeader from '../../components/common/ScreenHeader';
 import ReadOnlyProfileHeader from '../../components/events/ReadOnlyProfileHeader';
 import StatusBanner from '../../components/events/StatusBanner';
@@ -261,17 +262,15 @@ export default function HotelAllocationAdjustScreen({ riderId, stayDate, navigat
 
   const renderDateField = (field: 'checkInDate' | 'checkOutDate', label: string) => (
     <View style={styles.formCell}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        editable={!disabled}
-        onChangeText={(value) => update({ [field]: value })}
-        placeholder="YYYY-MM-DD"
-        placeholderTextColor={COLORS.textDisabled}
-        style={[styles.input, errors[field] ? styles.inputError : null]}
+      <DatePickerField
+        clearable
+        disabled={disabled}
+        error={errors[field]}
+        label={label}
+        onChange={(value) => update({ [field]: value })}
         value={form[field]}
+        variant="stacked"
       />
-      {errors[field] ? <Text style={styles.errorText}>{errors[field]}</Text> : null}
     </View>
   );
 
