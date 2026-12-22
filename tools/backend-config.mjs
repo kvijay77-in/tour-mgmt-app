@@ -64,7 +64,7 @@ const PRIMARY = [
 /** [EAS name, SSM leaf]; set when present in SSM, removed from EAS when absent. */
 const OPTIONAL = [
   ['EXPO_PUBLIC_AWS_IDENTITY_POOL_ID', 'identity-pool-id'],
-  // Absent until the backend deploys payments; the app then hides the Payments module.
+  // Optional since app can work without it being set.
   ['EXPO_PUBLIC_PAYMENTS_API_BASE_URL', 'payments-api-endpoint'],
 ];
 

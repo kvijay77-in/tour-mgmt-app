@@ -12,9 +12,14 @@ export function getAppVariant(): AppVariant {
   return v === 'test' || v === 'production' ? v : 'dev';
 }
 
-/** Label of the environment strip, or null for Production. */
+/**
+ * Label of the environment strip, or null when no strip is shown: always in
+ * Production, and in Dev/Test when EXPO_PUBLIC_ENV_BANNER is `off` (for clean
+ * screenshots). Any other value keeps the strip on.
+ */
 export function getEnvBannerLabel(): 'DEV' | 'TEST' | null {
   const v = getAppVariant();
   if (v === 'production') return null;
+  if (process.env.EXPO_PUBLIC_ENV_BANNER?.trim().toLowerCase() === 'off') return null;
   return v === 'test' ? 'TEST' : 'DEV';
 }
