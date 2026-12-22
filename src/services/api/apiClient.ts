@@ -458,6 +458,12 @@ async function request<T>(
         return { success: true, data: text as unknown as T, timestamp: new Date().toISOString() };
       }
 
+      // Empty successful response (e.g. 204 No Content) has no body to parse
+      if (response.ok && (response.status === 204 || response.status === 205)) {
+        onResponseHeaders?.(response.headers);
+        return { success: true, timestamp: new Date().toISOString() } as ApiResponse<T>;
+      }
+
       // Parse response body
       const responseBody = await response.json().catch((e: unknown) => {
         logger.warn(TAG, 'Failed to parse response JSON', e);

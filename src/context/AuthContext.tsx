@@ -201,6 +201,7 @@ interface AuthProviderProps {
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loginName, setLoginName] = useState<string | null>(null);
+  const [profileName, setProfileName] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -744,7 +745,25 @@ export function AuthProvider({ children }: AuthProviderProps) {
     };
   }, [user?.userId]);
 
-  const displayName = user ? loginName ?? user.username : null;
+  // Prefer the user's profile name (when available) over the login name / email.
+  useEffect(() => {
+    if (!user) {
+      setProfileName(null);
+      return;
+    }
+    let cancelled = false;
+    fetchUserAttributes()
+      .then((attrs) => {
+        const fullName = (attrs.name || [attrs.given_name, attrs.family_name].filter(Boolean).join(' ')).trim();
+        if (!cancelled) setProfileName(fullName || null);
+      })
+      .catch(() => undefined); // offline: fall back to login name
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.userId]);
+
+  const displayName = user ? profileName ?? loginName ?? user.username : null;
 
   const value = useMemo<AuthContextValue>(() => ({
     user,
