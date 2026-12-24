@@ -14,6 +14,8 @@ Self-service is a gate: an explicit **Not allowed** at the event, activity, occu
 
 - An event is for **tour riders** (the default) or for **applicants** ([registration](applicants-registration.md)). The choice is locked once the event has occurrences. Applicant events have no ID types, QR scanning, rider registration, linked occurrences or reconciliation.
 - Events have start and end dates, required when saved. An occurrence has start and end dates inside the event dates; the end date can be changed until the occurrence is closed. Generating a date range creates one single-day occurrence per date.
+- A `SINGLE` event (rider or applicant) has one occurrence that is not cancelled, covering the event dates. It is created, as planned, when the event is saved and is not started automatically. A cancelled one can be replaced.
+- While that occurrence is planned or active, its dates follow the event dates. The start date of a `SINGLE` event cannot change once any rider or user has registered, paid or had an activity recorded (cancelled records do not count). A `REPEATING` event with more than one occurrence cannot become `SINGLE`. The backend enforces these rules and answers `409`.
 - An activity may have its own open and close dates inside the occurrence. An occurrence can change that window and can switch off individual choices of an input (for example a room option).
 - An occurrence can be started only on a day inside its dates, and activities can be recorded only inside their window (UTC dates, enforced by the backend).
 

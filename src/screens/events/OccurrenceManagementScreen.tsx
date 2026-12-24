@@ -21,7 +21,7 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS } from '../../constants/colors';
-import { EVENT_VALIDATION_MESSAGES, EventMessageKind } from '../../constants/eventMessages';
+import { EVENT_VALIDATION_MESSAGES, EventMessageKind, SINGLE_EVENT_MESSAGES } from '../../constants/eventMessages';
 import { DESKTOP_MIN_WIDTH } from '../../constants/layout';
 import { useAuth } from '../../context/AuthContext';
 import { useOffline } from '../../context/OfflineContext';
@@ -52,6 +52,7 @@ import {
   toLocalDateString,
 } from '../../utils/eventActivity';
 import { isApplicantEvent } from '../../utils/eventEffects';
+import { canAddOccurrence, nextOccurrenceSeq } from '../../utils/eventOccurrences';
 import { formatOccurrenceLabel, occurrenceWindow, validateDateRange } from '../../utils/eventWindows';
 import { logger } from '../../utils/logger';
 import { hasPermission } from '../../utils/permissions';
@@ -69,6 +70,8 @@ const MAX_BULK_DAYS = 60;
 
 interface OccurrenceManagementScreenProps {
   eventId: string;
+  /** Set when saving a new SINGLE event could not create its occurrence */
+  occurrenceMissing?: boolean;
   navigation: NativeStackNavigationProp<AppStackParamList, 'OccurrenceManagement'>;
 }
 
@@ -216,7 +219,7 @@ function LinkPicker({ value, candidates, disabled, onChange }: LinkPickerProps) 
 // Screen
 // ---------------------------------------------------------------------------
 
-export default function OccurrenceManagementScreen({ eventId, navigation }: OccurrenceManagementScreenProps) {
+export default function OccurrenceManagementScreen({ eventId, occurrenceMissing, navigation }: OccurrenceManagementScreenProps) {
   const { width } = useWindowDimensions();
   const isDesktop = width >= DESKTOP_MIN_WIDTH;
   const { tour } = useTour();
@@ -264,6 +267,8 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
   // Applicant events have no scanning, registrations or reconciliation.
   const isApplicant = isApplicantEvent(event);
   const actionsDisabled = isOffline;
+  const isSingle = event?.eventType === EventType.SINGLE;
+  const datesFollowEvent = Boolean(isSingle && event?.startDate && event.endDate);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -461,14 +466,15 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
 
   const openCreate = (mode: CreateForm['mode']) => {
     const today = toLocalDateString();
-    // Applicant registration usually runs for the whole event.
-    const fromEvent = mode === 'single' && isApplicant && Boolean(event?.startDate && event.endDate);
+    // A SINGLE event covers its own dates; applicant registration usually runs for the whole event.
+    const fromEvent = datesFollowEvent
+      || (mode === 'single' && isApplicant && Boolean(event?.startDate && event.endDate));
     setCreateForm({
       mode,
       date: fromEvent ? event!.startDate! : today,
       toDate: fromEvent ? event!.endDate! : today,
       endEdited: fromEvent,
-      seq: '1',
+      seq: isSingle ? String(nextOccurrenceSeq(occurrences)) : '1',
       selfService: 'inherit',
       linkedOccurrenceRef: null,
     });
@@ -696,7 +702,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
         <View style={styles.formRow}>
           <View style={styles.formCell}>
             <DatePickerField
-              disabled={disabled}
+              disabled={disabled || datesFollowEvent}
               error={createErrors.date}
               label={isRange ? 'From date' : 'Start date'}
               variant="stacked"
@@ -710,7 +716,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
           </View>
           <View style={styles.formCell}>
             <DatePickerField
-              disabled={disabled}
+              disabled={disabled || datesFollowEvent}
               error={createErrors.toDate}
               label={isRange ? 'To date' : 'End date'}
               onChange={(toDate) => update({ toDate, endEdited: true })}
@@ -731,6 +737,7 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
           </View>
         </View>
         {createErrors.seq ? <Text style={styles.errorText}>{createErrors.seq}</Text> : null}
+        {datesFollowEvent ? <Text style={styles.hint}>{SINGLE_EVENT_MESSAGES.DATES_FOLLOW_EVENT}</Text> : null}
         <SelfServiceChoiceField
           value={createForm.selfService}
           disabled={disabled}
@@ -1058,7 +1065,11 @@ export default function OccurrenceManagementScreen({ eventId, navigation }: Occu
             </View>
           ) : null}
 
-          {event ? (
+          {occurrenceMissing && event && occurrences.length === 0 ? (
+            <StatusBanner kind="warning" message={SINGLE_EVENT_MESSAGES.NOT_CREATED} />
+          ) : null}
+
+          {event && canAddOccurrence(event, occurrences) ? (
             <View style={styles.toolbar}>
               <TouchableOpacity
                 accessibilityRole="button"

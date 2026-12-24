@@ -46,7 +46,7 @@ export type AppStackParamList = {
   EventsHome: undefined;
   EventDefinitionList: undefined;
   EventDefinitionEditor: { eventId?: string; mode?: 'view' | 'edit' } | undefined;
-  OccurrenceManagement: { eventId: string };
+  OccurrenceManagement: { eventId: string; occurrenceMissing?: boolean };
   /** tourId: the tour a notification was about */
   Applicants: { tourId?: string } | undefined;
   PersonalCodes: { tourOnly?: boolean } | undefined;

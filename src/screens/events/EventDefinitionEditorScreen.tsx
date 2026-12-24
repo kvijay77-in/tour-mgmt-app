@@ -35,6 +35,7 @@ import {
   updateEvent,
 } from '../../services/api/eventsApi';
 import { listNotificationRules } from '../../services/api/notificationRuleApi';
+import { createSingleOccurrence } from '../../services/events/singleOccurrenceService';
 import { CreateEventRequest, EventActivityInput, NotificationRule, UpdateEventRequest } from '../../types/api';
 import { IdCodeTypeConfig } from '../../types/config';
 import { EventActivity, EventDefinition, EventType, ParticipantScope, Permission } from '../../types/models';
@@ -702,6 +703,14 @@ export default function EventDefinitionEditorScreen({ eventId, mode, navigation 
         if (outcome.kind === 'error') {
           applyServerError(outcome.error);
           return;
+        }
+        if (request.eventType === EventType.SINGLE) {
+          const created = await createSingleOccurrence(tourId, request.eventId, request.startDate, request.endDate);
+          if (!created) {
+            // The event is saved, so go to where the occurrence can be added.
+            navigation.replace('OccurrenceManagement', { eventId: request.eventId, occurrenceMissing: true });
+            return;
+          }
         }
       } else if (original) {
         const changes = buildUpdate(original, form, activities);

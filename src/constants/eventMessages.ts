@@ -155,6 +155,11 @@ export const EVENT_VALIDATION_MESSAGES = {
   OVERRIDE_TYPES_REQUIRED: 'Select at least one ID type, or choose Inherit.',
 } as const;
 
+export const SINGLE_EVENT_MESSAGES = {
+  NOT_CREATED: 'The event was saved, but its occurrence could not be created. Use New occurrence to add it.',
+  DATES_FOLLOW_EVENT: 'A single event has one occurrence, covering the event dates.',
+} as const;
+
 /** Event scanning copy (FE design §4.3). {placeholders} are filled by the screen. */
 export const EVENT_SCAN_MESSAGES = {
   BAGGAGE_WITH_RIDER_OFFLINE:

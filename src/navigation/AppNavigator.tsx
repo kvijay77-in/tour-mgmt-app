@@ -187,7 +187,13 @@ function EventDefinitionEditorRoute({ route, navigation }: NativeStackScreenProp
 }
 
 function OccurrenceManagementRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'OccurrenceManagement'>) {
-  return <OccurrenceManagementScreen eventId={route.params.eventId} navigation={navigation} />;
+  return (
+    <OccurrenceManagementScreen
+      eventId={route.params.eventId}
+      occurrenceMissing={route.params.occurrenceMissing}
+      navigation={navigation}
+    />
+  );
 }
 
 function PersonalCodesRoute({ route, navigation }: NativeStackScreenProps<AppStackParamList, 'PersonalCodes'>) {
