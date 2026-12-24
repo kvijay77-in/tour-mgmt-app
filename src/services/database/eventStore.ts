@@ -18,6 +18,7 @@ import {
   RiderBaggageStatus,
   TourUserAssignment,
 } from '../../types/models';
+import { dateSeqOf } from '../../utils/eventOccurrences';
 import { isWithinWindow, occurrenceWindow } from '../../utils/eventWindows';
 
 const memory = {
@@ -41,7 +42,7 @@ function toMemoryEvent(event: EventDefinition): EventDefinition {
 function toMemoryOccurrence(occurrence: EventOccurrence): EventOccurrence {
   return {
     ...occurrence,
-    dateSeq: `${occurrence.date}#${occurrence.seq}`,
+    dateSeq: dateSeqOf(occurrence.occurrenceId),
     activityOverrides: occurrence.activityOverrides ?? [],
     linkedOccurrenceRef: occurrence.linkedOccurrenceRef ?? null,
   };
@@ -268,7 +269,7 @@ export function mapRowToOccurrence(row: Record<string, unknown>): EventOccurrenc
   return {
     occurrenceId: row.occurrenceId as string,
     eventId: row.eventId as string,
-    dateSeq: `${date}#${seq}`,
+    dateSeq: dateSeqOf(row.occurrenceId as string),
     date,
     startDate: (row.startDate as string | null) ?? date,
     endDate: (row.endDate as string | null) ?? date,

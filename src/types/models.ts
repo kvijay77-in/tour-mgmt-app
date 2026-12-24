@@ -676,9 +676,9 @@ export interface ActivityOverride {
 
 export interface EventOccurrence {
   eventId: string;
-  /** YYYY-MM-DD#seq */
+  /** YYYY-MM-DD#seq, or SINGLE#seq for a SINGLE event */
   dateSeq: string;
-  /** EVT-...#YYYY-MM-DD#seq — contains '#', always URL-encode in paths */
+  /** eventId#dateSeq — contains '#', always URL-encode in paths. Never read the date from it. */
   occurrenceId: string;
   date: string;
   /** First and last day; both equal `date` for single-day occurrences */

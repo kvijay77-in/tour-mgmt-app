@@ -42,6 +42,7 @@ import { DashboardActivityStatus } from '../../types/api';
 import { ActivityOutcome, EventDefinition, EventOccurrence, OccurrenceStatus } from '../../types/models';
 import { AppStackParamList } from '../../types/navigation';
 import { ActivityStep, buildActivitySteps } from '../../utils/eventActivity';
+import { parseOccurrenceId } from '../../utils/eventOccurrences';
 import { paymentsByOccurrence, savedRiderStatuses } from '../../utils/eventProgress';
 import { logger } from '../../utils/logger';
 import { formatPaise } from '../../utils/money';
@@ -91,11 +92,6 @@ interface ProgressInputs {
   eventFilter?: string;
   /** Offline: synced local records stand in for the server status */
   useLocalStatus: boolean;
-}
-
-function parseOccurrenceId(occurrenceId: string): { eventId: string; date: string; seq: number } {
-  const [eventId = '', date = '', seq = '0'] = occurrenceId.split('#');
-  return { eventId, date, seq: Number.parseInt(seq, 10) || 0 };
 }
 
 function buildSections(inputs: ProgressInputs): ProgressSection[] {
@@ -395,7 +391,7 @@ export default function RiderProgressScreen({ riderId, eventId, occurrenceId, na
             <View style={styles.cardHeader}>
               <View style={styles.flex}>
                 <Text style={styles.cardTitle}>{section.eventName}</Text>
-                <Text style={styles.cardMeta}>{section.date} #{section.seq}</Text>
+                <Text style={styles.cardMeta}>{[section.date, `#${section.seq}`].filter(Boolean).join(' ')}</Text>
               </View>
               {section.status ? <OccurrenceStatusBadge status={section.status} /> : null}
             </View>

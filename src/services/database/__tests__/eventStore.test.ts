@@ -59,7 +59,7 @@ describe('eventStore row mapping', () => {
   });
 
   it('reads a row without the window columns as a single-day occurrence', () => {
-    const occurrence = mapRowToOccurrence({ date: '2026-10-01', seq: 1, status: 'PLANNED' });
+    const occurrence = mapRowToOccurrence({ occurrenceId: 'EVT-OLD#2026-10-01#1', date: '2026-10-01', seq: 1, status: 'PLANNED' });
 
     expect(occurrence).toMatchObject({ startDate: '2026-10-01', endDate: '2026-10-01' });
   });

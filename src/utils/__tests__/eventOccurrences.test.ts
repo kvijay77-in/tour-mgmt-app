@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
-import { EventType, OccurrenceStatus } from '../../types/models';
-import { canAddOccurrence, nextOccurrenceSeq } from '../eventOccurrences';
+import { EventType } from '../../types/models';
+import { canAddOccurrence, dateSeqOf, parseOccurrenceId } from '../eventOccurrences';
 
 const single = { eventType: EventType.SINGLE };
 
@@ -9,25 +9,21 @@ describe('canAddOccurrence', () => {
     expect(canAddOccurrence(single, [])).toBe(true);
   });
 
-  it.each([OccurrenceStatus.PLANNED, OccurrenceStatus.ACTIVE, OccurrenceStatus.COMPLETED])(
-    'blocks a second occurrence of a single event when one is %s',
-    (status) => {
-      expect(canAddOccurrence(single, [{ status }])).toBe(false);
-    },
-  );
-
-  it('allows a replacement when the only occurrences are cancelled', () => {
-    expect(canAddOccurrence(single, [{ status: OccurrenceStatus.CANCELLED }])).toBe(true);
+  it('never allows a second one, even after the first is cancelled', () => {
+    expect(canAddOccurrence(single, [{ occurrenceId: 'EVT-REG#SINGLE#1' }])).toBe(false);
   });
 
   it('never limits a repeating event', () => {
-    expect(canAddOccurrence({ eventType: EventType.REPEATING }, [{ status: OccurrenceStatus.ACTIVE }])).toBe(true);
+    expect(canAddOccurrence({ eventType: EventType.REPEATING }, [{ occurrenceId: 'EVT-REG#2026-01-10#1' }])).toBe(true);
   });
 });
 
-describe('nextOccurrenceSeq', () => {
-  it('starts at 1 and goes past the highest sequence', () => {
-    expect(nextOccurrenceSeq([])).toBe(1);
-    expect(nextOccurrenceSeq([{ seq: 3 }, { seq: 1 }])).toBe(4);
+describe('occurrence IDs', () => {
+  it.each([
+    ['EVT-REG#2026-01-10#2', '2026-01-10#2', '2026-01-10', 2],
+    ['EVT-REG#SINGLE#1', 'SINGLE#1', '', 1],
+  ])('reads %s', (occurrenceId, dateSeq, date, seq) => {
+    expect(dateSeqOf(occurrenceId)).toBe(dateSeq);
+    expect(parseOccurrenceId(occurrenceId)).toEqual({ eventId: 'EVT-REG', date, seq });
   });
 });

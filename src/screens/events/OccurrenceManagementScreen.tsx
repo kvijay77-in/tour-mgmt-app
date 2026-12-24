@@ -52,7 +52,7 @@ import {
   toLocalDateString,
 } from '../../utils/eventActivity';
 import { isApplicantEvent } from '../../utils/eventEffects';
-import { canAddOccurrence, nextOccurrenceSeq } from '../../utils/eventOccurrences';
+import { canAddOccurrence } from '../../utils/eventOccurrences';
 import { formatOccurrenceLabel, occurrenceWindow, validateDateRange } from '../../utils/eventWindows';
 import { logger } from '../../utils/logger';
 import { hasPermission } from '../../utils/permissions';
@@ -267,8 +267,7 @@ export default function OccurrenceManagementScreen({ eventId, occurrenceMissing,
   // Applicant events have no scanning, registrations or reconciliation.
   const isApplicant = isApplicantEvent(event);
   const actionsDisabled = isOffline;
-  const isSingle = event?.eventType === EventType.SINGLE;
-  const datesFollowEvent = Boolean(isSingle && event?.startDate && event.endDate);
+  const datesFollowEvent = Boolean(event?.eventType === EventType.SINGLE && event.startDate && event.endDate);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -290,11 +289,11 @@ export default function OccurrenceManagementScreen({ eventId, occurrenceMissing,
         else setBanner({ kind: eventOutcome.error.kind, message: eventOutcome.error.message });
         return;
       }
-      setEvent(eventOutcome.data);
       if (occurrenceOutcome.kind === 'error') {
         setBanner({ kind: occurrenceOutcome.error.kind, message: occurrenceOutcome.error.message });
         return;
       }
+      setEvent(eventOutcome.data);
       setOccurrences(sortOccurrences(occurrenceOutcome.data));
     } catch (err) {
       logger.error(TAG, 'Loading occurrences failed', err);
@@ -474,7 +473,7 @@ export default function OccurrenceManagementScreen({ eventId, occurrenceMissing,
       date: fromEvent ? event!.startDate! : today,
       toDate: fromEvent ? event!.endDate! : today,
       endEdited: fromEvent,
-      seq: isSingle ? String(nextOccurrenceSeq(occurrences)) : '1',
+      seq: '1',
       selfService: 'inherit',
       linkedOccurrenceRef: null,
     });
